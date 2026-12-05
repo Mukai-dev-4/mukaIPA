@@ -326,7 +326,7 @@ struct CuteMomentView: View
                     .font(.system(size: 20, weight: .heavy, design: .monospaced))
                     .foregroundColor(Color(uiColor: MukaTheme.red))
                 Spacer()
-                Button {
+                SwiftUI.Button {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
