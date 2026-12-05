@@ -93,6 +93,13 @@ jobs:
           done
           echo "::error::Could not resolve Swift packages"; exit 1
 
+      - name: Set version
+        # Every build gets a higher version so the app can see it as an update.
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/workflow.py set-marketing-version "1.0.${{ github.run_number }}"
+          grep MARKETING_VERSION Build.xcconfig
+
       - name: Build
         run: |
           set -euo pipefail
@@ -117,9 +124,18 @@ jobs:
           [ "$NAME" = "$EXPECTED_DISPLAY_NAME" ] || { echo "::error::Display name is '$NAME', expected '$EXPECTED_DISPLAY_NAME'"; exit 1; }
           test -x "$APP/$EXE" || { echo "::error::Main executable missing"; exit 1; }
           test -f "$APP/Assets.car" || { echo "::error::Asset catalog (icons) missing"; exit 1; }
+          VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
+          echo "Version: $VER"
+          [ "$VER" = "1.0.${{ github.run_number }}" ] || { echo "::error::Version is '$VER', expected '1.0.${{ github.run_number }}'"; exit 1; }
           mv SideStore.ipa mukaIPA.ipa
           ls -lh mukaIPA.ipa
           shasum -a 256 mukaIPA.ipa | tee mukaIPA.ipa.sha256
+
+      - name: Generate app source (source.json)
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/mukaipa_source.py mukaIPA.ipa "$GITHUB_REPOSITORY" "build-${{ github.run_number }}" source.json
+          python3 -c "import json; d=json.load(open('source.json')); assert d['apps'][0]['versions'][0]['downloadURL'].endswith('/mukaIPA.ipa')"
 
       - name: Save build cache
         if: success()
@@ -137,6 +153,7 @@ jobs:
           path: |
             mukaIPA.ipa
             mukaIPA.ipa.sha256
+            source.json
           if-no-files-found: error
 
       - name: Upload build log
@@ -156,7 +173,7 @@ jobs:
           set -euo pipefail
           TAG="build-${{ github.run_number }}"
           for i in 1 2 3; do
-            gh release create "$TAG" mukaIPA.ipa mukaIPA.ipa.sha256 \
+            gh release create "$TAG" mukaIPA.ipa mukaIPA.ipa.sha256 source.json \
               --title "mukaIPA build ${{ github.run_number }}" \
               --notes "Automatic build from ${GITHUB_SHA::7}" \
               --latest && exit 0
