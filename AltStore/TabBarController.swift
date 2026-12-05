@@ -47,6 +47,15 @@ final class TabBarController: UITabBarController
         
         let sourcesNavigationController = self.viewControllers![Tab.sources.rawValue] as! UINavigationController
         self.sourcesViewController = sourcesNavigationController.viewControllers.first as? SourcesViewController
+
+        #if targetEnvironment(simulator)
+        // mukaIPA preview screenshots (CI only, never in device builds): open the requested tab.
+        if let tab = UserDefaults.standard.object(forKey: "mukaPreviewTab") as? Int,
+           let count = self.viewControllers?.count, tab >= 0, tab < count
+        {
+            self.selectedIndex = tab
+        }
+        #endif
     }
     
     override func viewDidAppear(_ animated: Bool)

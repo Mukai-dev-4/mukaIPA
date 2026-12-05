@@ -164,3 +164,43 @@ jobs:
             echo "Release upload failed (attempt $i), retrying..."; sleep $((i * 15))
           done
           echo "::warning::Could not publish release; download the IPA from the run artifacts instead"
+
+  preview:
+    # Screenshots + video from the iOS Simulator so the design can be checked without an iPhone.
+    # Runs in parallel with the IPA build and can never make the IPA build fail.
+    name: Simulator preview (screenshots + video)
+    runs-on: macos-26
+    timeout-minutes: 90
+    continue-on-error: true
+
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Install tools
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          command -v xcbeautify >/dev/null || brew install xcbeautify || brew install xcbeautify
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          CANDIDATE="/Applications/Xcode_${PREFERRED_XCODE}.app"
+          if [ -d "$CANDIDATE" ]; then XCODE="$CANDIDATE"; else
+            XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -n 1); fi
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Build, run in simulator, capture
+        run: bash scripts/ci/mukaipa_preview.sh
+
+      - name: Upload preview
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: mukaIPA-preview
+          path: preview/
+          if-no-files-found: ignore
