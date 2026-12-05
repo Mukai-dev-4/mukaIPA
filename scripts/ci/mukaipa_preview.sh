@@ -74,6 +74,17 @@ for i in 0 1 2 3 4; do
     xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
 done
 
+# 3) "cute mmnt" window (fireworks + flowers made of characters)
+xcrun simctl spawn "$UDID" defaults write "$BUNDLE_ID" mukaPreviewTab -int 0
+xcrun simctl spawn "$UDID" defaults write "$BUNDLE_ID" mukaPreviewCute -bool YES
+xcrun simctl launch "$UDID" "$BUNDLE_ID"
+shot 09-cute-mmnt-1 12
+shot 10-cute-mmnt-2 2.5
+shot 11-cute-mmnt-3 2.5
+sleep 4
+xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+xcrun simctl spawn "$UDID" defaults delete "$BUNDLE_ID" mukaPreviewCute || true
+
 kill -INT "$REC_PID" 2>/dev/null || true
 wait "$REC_PID" 2>/dev/null || true
 ls -lh "$OUT"
