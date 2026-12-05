@@ -379,6 +379,11 @@ extension AppDelegate
 {
     private func prepareForBackgroundFetch()
     {
+        #if targetEnvironment(simulator)
+        // mukaIPA preview screenshots (CI only): don't let the permission alert cover the UI.
+        if UserDefaults.standard.bool(forKey: "mukaPreview") { return }
+        #endif
+
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { (success, error) in
             // no-op
         }

@@ -54,6 +54,8 @@ xcrun simctl ui "$UDID" appearance dark || true
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 
 xcrun simctl install "$UDID" "$APP"
+# Preview mode: skips the notification permission prompt so it doesn't cover the screenshots.
+xcrun simctl spawn "$UDID" defaults write "$BUNDLE_ID" mukaPreview -bool YES
 
 shot() { sleep "$2"; xcrun simctl io "$UDID" screenshot "$OUT/$1.png" && log "screenshot $1"; }
 
