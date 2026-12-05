@@ -63,32 +63,34 @@ xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/mukaIPA-preview.m
 REC_PID=$!
 sleep 2
 
-# 1) First launch: splash + onboarding
+# 1) First launch: splash + onboarding (several moments)
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
-shot 01-first-launch 6
+shot 01-first-launch-a 1.5
+shot 01-first-launch-b 2.5
+shot 01-first-launch-c 3
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
 
-# 2) Skip onboarding and visit each tab
+# 2) Skip onboarding and visit each tab (splash + two moments of the animated background)
 xcrun simctl spawn "$UDID" defaults write "$BUNDLE_ID" hasCompletedOnboarding -bool YES
 names=(news sources browse my-apps settings)
 for i in 0 1 2 3 4; do
     xcrun simctl spawn "$UDID" defaults write "$BUNDLE_ID" mukaPreviewTab -int "$i"
     xcrun simctl launch "$UDID" "$BUNDLE_ID"
-    if [ "$i" = 0 ]; then shot 02-splash 1.2; shot "03-tab-${names[$i]}" 8; else shot "0$((i + 3))-tab-${names[$i]}" 9; fi
+    n=$((i + 2))
+    [ "$i" = 0 ] && shot "0${n}-splash" 1.2
+    shot "0${n}-tab-${names[$i]}-a" 6
+    shot "0${n}-tab-${names[$i]}-b" 3.5
     xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
 done
 
-# 3) "cute mmnt" window (fireworks + flowers made of characters)
+# 3) "cute mmnt" window (fireworks + flowers made of characters): a burst of frames
 xcrun simctl spawn "$UDID" defaults write "$BUNDLE_ID" mukaPreviewTab -int 0
 xcrun simctl spawn "$UDID" defaults write "$BUNDLE_ID" mukaPreviewCute -bool YES
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
-shot 09-cute-mmnt-1 12
-shot 10-cute-mmnt-2 2.5
-shot 11-cute-mmnt-3 2.5
-sleep 4
+sleep 9
+for k in 01 02 03 04 05 06 07 08 09 10 11 12; do shot "20-cute-mmnt-$k" 1.2; done
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
 xcrun simctl spawn "$UDID" defaults delete "$BUNDLE_ID" mukaPreviewCute || true
-
 kill -INT "$REC_PID" 2>/dev/null || true
 wait "$REC_PID" 2>/dev/null || true
 ls -lh "$OUT"
