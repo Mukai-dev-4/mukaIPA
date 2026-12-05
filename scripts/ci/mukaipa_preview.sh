@@ -18,6 +18,8 @@ build_sim() {
         -destination "generic/platform=iOS Simulator" \
         -derivedDataPath "$DERIVED" \
         DEVELOPMENT_TEAM=XYZ0123456 \
+        ARCHS=arm64 \
+        EXCLUDED_ARCHS=x86_64 \
         ORG_IDENTIFIER=com.SideStore \
         "$@" 2>&1 | tee -a "$OUT/sim-build.log" | xcbeautify --renderer github-actions
     return "${PIPESTATUS[0]}"
