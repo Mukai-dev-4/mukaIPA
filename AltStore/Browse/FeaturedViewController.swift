@@ -84,6 +84,7 @@ class FeaturedViewController: UICollectionViewController
         self.collectionView.register(ButtonCollectionReusableView.self, forSupplementaryViewOfKind: ElementKind.button.rawValue, withReuseIdentifier: ElementKind.button.rawValue)
         
         self.collectionView.backgroundColor = .altBackground
+        self.collectionView.applyMukaBackground() // mukaIPA animated background
         self.collectionView.directionalLayoutMargins.leading = 20
         self.collectionView.directionalLayoutMargins.trailing = 20
         

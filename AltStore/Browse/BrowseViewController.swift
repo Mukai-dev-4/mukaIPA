@@ -77,6 +77,7 @@ class BrowseViewController: UICollectionViewController
         super.viewDidLoad()
         
         self.collectionView.backgroundColor = .altBackground
+        self.collectionView.applyMukaBackground() // mukaIPA animated background
         self.collectionView.alwaysBounceVertical = true
         
         self.dataSource.searchableKeyPaths = [#keyPath(StoreApp.name),

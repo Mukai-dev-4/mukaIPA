@@ -23,13 +23,9 @@ struct SplashView: View {
 
     var body: some View {
         ZStack {
-            #if !os(tvOS)
-                Color(.systemBackground)
-                    .ignoresSafeArea()
-            #else
-                Color.black
-                    .ignoresSafeArea()
-            #endif
+            // mukaIPA animated red/black background
+            MukaAnimatedBackground()
+                .ignoresSafeArea()
 
             VStack(spacing: 16) {
                 Spacer()
@@ -38,8 +34,8 @@ struct SplashView: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 104, height: 104)
-                    .cornerRadius(24)
-                    .shadow(color: Color.black.opacity(0.15), radius: 10, x: 0, y: 5)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .shadow(color: Color(uiColor: MukaTheme.red).opacity(0.55), radius: 18, x: 0, y: 6)
                     .scaleEffect(isBreathing ? 1.05 : 1.0)
                     .animation(
                         .easeInOut(duration: 1.8).repeatForever(autoreverses: true),
@@ -49,20 +45,25 @@ struct SplashView: View {
                         isBreathing = true
                     }
 
-                Text(Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String ?? "SideStore")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(.primary)
+                // "muka" in brand red, "IPA" in white
+                HStack(spacing: 0) {
+                    Text("muka").foregroundColor(Color(uiColor: MukaTheme.red))
+                    Text("IPA").foregroundColor(.white)
+                }
+                .font(.system(size: 30, weight: .heavy, design: .rounded))
+                .shadow(color: .black.opacity(0.6), radius: 4, x: 0, y: 2)
 
                 Spacer()
 
                 if !viewModel.status.isEmpty {
                     Text(viewModel.status)
-                        .font(.system(size: 14))
-                        .foregroundColor(.secondary)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(.white.opacity(0.75))
                         .transition(.opacity)
                 }
             }
             .padding(.bottom, 48)
         }
+        .preferredColorScheme(.dark)
     }
 }

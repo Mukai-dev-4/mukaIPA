@@ -225,7 +225,8 @@ final class SettingsViewController: UITableViewController
     override func viewDidLoad()
     {
         super.viewDidLoad()
-        
+        self.tableView.applyMukaBackground() // mukaIPA animated background
+
         #if !os(tvOS)
         // --- iOS 26 fix ---
         if #available(iOS 26.0, *) {

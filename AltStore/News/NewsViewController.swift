@@ -80,6 +80,7 @@ class NewsViewController: UICollectionViewController
         super.viewDidLoad()
         
         self.collectionView.backgroundColor = .altBackground
+        self.collectionView.applyMukaBackground() // mukaIPA animated background
         
         self.prototypeCell = NewsCollectionViewCell.instantiate(with: NewsCollectionViewCell.nib)
         self.prototypeCell.contentView.translatesAutoresizingMaskIntoConstraints = false

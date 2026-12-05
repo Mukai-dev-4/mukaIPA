@@ -14,39 +14,130 @@ concurrency:
 permissions:
   contents: write
 
+env:
+  # Xcode version upstream SideStore builds with; the build falls back to the
+  # newest installed Xcode if this exact version is not on the runner image.
+  PREFERRED_XCODE: "27.2"
+  EXPECTED_DISPLAY_NAME: "mukaIPA"
+
 jobs:
   build:
     name: Build mukaIPA.ipa
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 150
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
         with:
           submodules: recursive
           fetch-depth: 1
 
-      - name: Install tools
-        run: brew install ldid xcbeautify
+      - name: Verify submodules are present
+        run: |
+          set -euo pipefail
+          for d in Dependencies/SideSign Dependencies/minimuxer; do
+            if [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
+              echo "::error::Submodule $d is empty"; exit 1
+            fi
+          done
 
-      - name: Setup Xcode
-        uses: maxim-lobanov/setup-xcode@v1.6.0
+      - name: Install tools (with retries)
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          for tool in ldid xcbeautify; do
+            if command -v "$tool" >/dev/null; then echo "$tool already installed"; continue; fi
+            for i in 1 2 3; do
+              brew install "$tool" && break
+              echo "brew install $tool failed (attempt $i), retrying..."; sleep $((i * 15))
+              [ "$i" = 3 ] && { echo "::error::Could not install $tool"; exit 1; }
+            done
+          done
+          ldid 2>&1 | head -n 1 || true
+          xcbeautify --version
+
+      - name: Select Xcode
+        id: xcode
+        run: |
+          set -euo pipefail
+          CANDIDATE="/Applications/Xcode_${PREFERRED_XCODE}.app"
+          if [ -d "$CANDIDATE" ]; then
+            XCODE="$CANDIDATE"
+          else
+            echo "::warning::Xcode ${PREFERRED_XCODE} not found, using newest installed Xcode"
+            XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -n 1)
+          fi
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          echo "build=$(xcodebuild -version | tail -n 1 | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
+          echo "Available:"; ls -d /Applications/Xcode*.app
+
+      - name: Restore build cache
+        uses: actions/cache/restore@v4
         with:
-          xcode-version: latest-stable
+          path: |
+            ~/Library/Developer/Xcode/DerivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: mukaipa-${{ runner.os }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('**/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            mukaipa-${{ runner.os }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('**/Package.resolved') }}-
+            mukaipa-${{ runner.os }}-${{ steps.xcode.outputs.build }}-
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Resolve Swift packages (with retries)
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            xcodebuild -resolvePackageDependencies -project AltStore.xcodeproj -scheme SideStore && exit 0
+            echo "Package resolution failed (attempt $i), retrying..."; sleep $((i * 20))
+          done
+          echo "::error::Could not resolve Swift packages"; exit 1
 
       - name: Build
         run: |
-          python3 scripts/ci/workflow.py build
+          set -euo pipefail
+          # One automatic clean retry: a stale cache is the most common cause of flaky failures.
+          if ! python3 scripts/ci/workflow.py build; then
+            echo "::warning::Build failed, cleaning DerivedData and retrying once"
+            rm -rf ~/Library/Developer/Xcode/DerivedData build SideStore.xcarchive Payload SideStore.ipa
+            python3 scripts/ci/workflow.py build
+          fi
+
+      - name: Verify IPA
+        run: |
+          set -euo pipefail
+          test -s SideStore.ipa || { echo "::error::SideStore.ipa was not produced"; exit 1; }
+          rm -rf verify && mkdir verify && unzip -q SideStore.ipa -d verify
+          APP=$(ls -d verify/Payload/*.app | head -n 1)
+          test -n "$APP" || { echo "::error::No .app inside IPA"; exit 1; }
+          NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist")
+          BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          echo "Display name: $NAME"; echo "Bundle ID: $BID"; echo "Executable: $EXE"
+          [ "$NAME" = "$EXPECTED_DISPLAY_NAME" ] || { echo "::error::Display name is '$NAME', expected '$EXPECTED_DISPLAY_NAME'"; exit 1; }
+          test -x "$APP/$EXE" || { echo "::error::Main executable missing"; exit 1; }
+          test -f "$APP/Assets.car" || { echo "::error::Asset catalog (icons) missing"; exit 1; }
           mv SideStore.ipa mukaIPA.ipa
+          ls -lh mukaIPA.ipa
+          shasum -a 256 mukaIPA.ipa | tee mukaIPA.ipa.sha256
+
+      - name: Save build cache
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: mukaipa-${{ runner.os }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('**/Package.resolved') }}-${{ github.sha }}
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: mukaIPA-ipa
-          path: mukaIPA.ipa
+          path: |
+            mukaIPA.ipa
+            mukaIPA.ipa.sha256
+          if-no-files-found: error
 
       - name: Upload build log
         if: always()
@@ -57,11 +148,19 @@ jobs:
           if-no-files-found: ignore
 
       - name: Publish release
+        # A failed release upload must not hide a good build: the IPA is already in the artifacts.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" mukaIPA.ipa \
-            --title "mukaIPA build ${{ github.run_number }}" \
-            --notes "Automatic build from ${GITHUB_SHA::7}" \
-            --latest
+          for i in 1 2 3; do
+            gh release create "$TAG" mukaIPA.ipa mukaIPA.ipa.sha256 \
+              --title "mukaIPA build ${{ github.run_number }}" \
+              --notes "Automatic build from ${GITHUB_SHA::7}" \
+              --latest && exit 0
+            gh release view "$TAG" >/dev/null 2>&1 && exit 0
+            echo "Release upload failed (attempt $i), retrying..."; sleep $((i * 15))
+          done
+          echo "::warning::Could not publish release; download the IPA from the run artifacts instead"
