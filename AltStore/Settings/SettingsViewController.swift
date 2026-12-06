@@ -286,6 +286,20 @@ final class SettingsViewController: UITableViewController
             // mukaIPA: no links to SideStore social media.
             button.isHidden = true
         }
+
+        // mukaIPA: the Twitter slot becomes a Telegram button for the mukaIPA channel.
+        if let telegramButton = self.twitterButton
+        {
+            telegramButton.setImage(Self.makeTelegramIcon(), for: .normal)
+            telegramButton.isHidden = false
+            telegramButton.accessibilityLabel = "Telegram"
+
+            if let footerStack = telegramButton.superview?.superview as? UIStackView,
+               let followLabel = footerStack.arrangedSubviews.first as? UILabel
+            {
+                followLabel.text = "Канал mukaIPA в Telegram"
+            }
+        }
         
         configureReleaseChannelButton()
     }
@@ -915,7 +929,27 @@ private extension SettingsViewController
     
     @IBAction func followAltStoreTwitter()
     {
-        self.openTwitter(username: "sidestoreio")
+        // mukaIPA: this button now opens the Telegram channel.
+        UIApplication.shared.open(URL(string: "https://t.me/MuKaiTryer")!, options: [:])
+    }
+
+    /// Telegram-style icon: blue circle with a white paper plane.
+    static func makeTelegramIcon() -> UIImage
+    {
+        let size = CGSize(width: 70, height: 70)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor(red: 0x27 / 255.0, green: 0xA7 / 255.0, blue: 0xE7 / 255.0, alpha: 1).setFill()
+            UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+
+            let config = UIImage.SymbolConfiguration(pointSize: 32, weight: .bold)
+            if let plane = UIImage(systemName: "paperplane.fill", withConfiguration: config)?.withTintColor(.white, renderingMode: .alwaysOriginal)
+            {
+                let rect = CGRect(x: (size.width - plane.size.width) / 2 - 2, y: (size.height - plane.size.height) / 2 + 1,
+                                  width: plane.size.width, height: plane.size.height)
+                plane.draw(in: rect)
+            }
+        }
+        return image.withRenderingMode(.alwaysOriginal)
     }
     
     @IBAction func followAltStoreGitHub()
