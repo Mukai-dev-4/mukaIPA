@@ -88,7 +88,8 @@ extension SettingsViewController
         case userCustomizations     // row 11 - User Customizations
 
         static var allCases: [AdvancedSettingsRow] {
-            var rows: [AdvancedSettingsRow] = [.sendFeedback, .refreshAttempts, .refreshSideJITServer, .pairingFileManagement]
+            // mukaIPA: "Send Feedback" (SideStore GitHub/Discord/email) removed.
+            var rows: [AdvancedSettingsRow] = [.refreshAttempts, .refreshSideJITServer, .pairingFileManagement]
             if !UserDefaults.standard.useOnDeviceAnisette {
                 rows.append(.anisetteServers)
             }
@@ -282,6 +283,8 @@ final class SettingsViewController: UITableViewController
             button.configuration = nil
             button.setImage(image, for: .normal)
             button.imageView?.contentMode = .scaleAspectFit
+            // mukaIPA: no links to SideStore social media.
+            button.isHidden = true
         }
         
         configureReleaseChannelButton()
@@ -621,7 +624,10 @@ private extension SettingsViewController
         // case .macDirtyCow:
         //     let isHidden = !(UserDefaults.standard.isCowExploitSupported && UserDefaults.standard.isDebugModeEnabled)
         //     return isHidden
-            
+
+        // mukaIPA: hide SideStore Patreon and credits (external links).
+        case .patreon, .credits: return true
+
         default: return false
         }
     }
