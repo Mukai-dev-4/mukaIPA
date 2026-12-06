@@ -56,6 +56,12 @@ class UpdateKnownSourcesOperation: OperationLogging
             let elapsed = CFAbsoluteTimeGetCurrent() - startTime
             debugLog("[UpdateKnownSourcesOperation] execute() took: \(String(format: "%.3fs", elapsed))")
         }
+        // mukaIPA: no recommended sources from sidestore.io, only the app's own source.
+        UserDefaults.standard.recommendedSources = []
+        UserDefaults.standard.blockedSources = []
+        UserDefaults.standard.defaultSourceIDs = []
+        if !UserDefaults.standard.bool(forKey: "mukaUseSideStoreSources") { return ([], []) }
+
         let (data, response) = try await self.session.data(from: .sources)
         
         if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 404 {
