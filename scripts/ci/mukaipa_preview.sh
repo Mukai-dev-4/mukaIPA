@@ -36,23 +36,8 @@ APP=$(find "$DERIVED/Build/Products" -maxdepth 2 -name "SideStore.app" -type d |
 BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
 log "App: $APP ($BUNDLE_ID)"
 
-# SideStore reads its App Group from the code signature, but simulator builds only carry
-# "simulated" entitlements. Re-sign ad-hoc with the App Group so the database can open.
-ENTS="$OUT/sim-entitlements.plist"
-cat > "$ENTS" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>com.apple.security.application-groups</key>
-    <array><string>group.${BUNDLE_ID}</string></array>
-    <key>application-identifier</key>
-    <string>XYZ0123456.${BUNDLE_ID}</string>
-</dict>
-</plist>
-EOF
-codesign --force --sign - --entitlements "$ENTS" --timestamp=none "$APP" && log "Re-signed with App Group group.${BUNDLE_ID}"
-codesign -d --entitlements - "$APP" 2>/dev/null | head -n 20 || true
+# Note: the App Group is resolved by a simulator-only fallback in Bundle+AltStore.swift
+# (re-signing with entitlements made SpringBoard refuse to launch the app).
 
 # Pick a simulator: prefer iPhone 17 Pro, else any available iPhone.
 UDID=$(xcrun simctl list devices available -j | python3 -c '

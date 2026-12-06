@@ -91,6 +91,16 @@ public extension Bundle
                 return appGroups
             }()
 
+            #if targetEnvironment(simulator)
+            // mukaIPA preview: simulator builds have no real signature entitlements,
+            // but the simulator grants any App Group container, so fall back to the default one.
+            if groups.isEmpty && self == Bundle.main {
+                let fallback = [Bundle.baseAltStoreAppGroupID]
+                appGroupsCache[execURL] = (modDate: modDate, groups: fallback)
+                return fallback
+            }
+            #endif
+
             appGroupsCache[execURL] = (modDate: modDate, groups: groups)
             return groups
         }
