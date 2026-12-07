@@ -124,6 +124,9 @@ jobs:
           [ "$NAME" = "$EXPECTED_DISPLAY_NAME" ] || { echo "::error::Display name is '$NAME', expected '$EXPECTED_DISPLAY_NAME'"; exit 1; }
           test -x "$APP/$EXE" || { echo "::error::Main executable missing"; exit 1; }
           test -f "$APP/Assets.car" || { echo "::error::Asset catalog (icons) missing"; exit 1; }
+          RU=$(find "$APP" -maxdepth 2 -name Localizable.strings | head -n 1)
+          [ -n "$RU" ] || { echo "::error::Russian Localizable.strings missing"; exit 1; }
+          echo "Russian strings: $RU"
           VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
           echo "Version: $VER"
           [ "$VER" = "1.0.${{ github.run_number }}" ] || { echo "::error::Version is '$VER', expected '1.0.${{ github.run_number }}'"; exit 1; }

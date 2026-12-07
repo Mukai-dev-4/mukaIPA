@@ -1070,7 +1070,8 @@ extension SettingsViewController
             effectiveIndexPath = indexPath
         }
         let cell = super.tableView(tableView, cellForRowAt: effectiveIndexPath)
-        
+        MukaLocalizer.localize(cell.contentView) // mukaIPA: Russian texts for storyboard cells
+
         if Section.allCases[indexPath.section] == .account {
             if indexPath.row == 2 {
                 if let insetCell = cell as? InsetGroupTableViewCell {

@@ -65,8 +65,10 @@ final class SourcesViewController: UICollectionViewController
         self.dataSource.contentView = self.collectionView
         self.collectionView.allowsSelectionDuringEditing = false
         
-        let backgroundView = MukaAnimatedBackgroundView(frame: .zero) // mukaIPA animated background
-        backgroundView.isUserInteractionEnabled = true // hosts the placeholder button below
+        // mukaIPA: transparent so the shared animated background (TabBarController) shows through.
+        self.collectionView.backgroundColor = .clear
+        let backgroundView = UIView(frame: .zero)
+        backgroundView.backgroundColor = .clear
         self.collectionView.backgroundView = backgroundView
         
         self.placeholderView = PlaceholderView(frame: .zero)

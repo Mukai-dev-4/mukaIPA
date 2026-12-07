@@ -5,7 +5,11 @@
 	<key>ALTAnisetteURL</key>
 	<string>https://ani.sidestore.io</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<string>ru</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ru</string>
+	</array>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

@@ -49,6 +49,18 @@ final class TabBarController: UITabBarController
         let sourcesNavigationController = self.viewControllers![Tab.sources.rawValue] as! UINavigationController
         self.sourcesViewController = sourcesNavigationController.viewControllers.first as? SourcesViewController
 
+        // mukaIPA: one shared "digital" background behind every tab (tab lists are transparent).
+        let background = MukaAnimatedBackgroundView(frame: self.view.bounds)
+        self.view.insertSubview(background, at: 0)
+        self.view.backgroundColor = MukaTheme.black
+        for viewController in self.viewControllers ?? []
+        {
+            viewController.view.backgroundColor = .clear
+        }
+
+        // mukaIPA: Russian titles for storyboard texts (tabs, navigation titles).
+        MukaLocalizer.localizeTabs(of: self)
+
         #if targetEnvironment(simulator)
         // mukaIPA preview screenshots (CI only, never in device builds): open the requested tab.
         if let tab = UserDefaults.standard.object(forKey: "mukaPreviewTab") as? Int,
