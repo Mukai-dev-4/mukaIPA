@@ -69,10 +69,6 @@ final class TabBarController: UITabBarController
             self.selectedIndex = tab
         }
         #endif
-
-        #if !os(tvOS)
-        self.addCuteMomentButton()
-        #endif
     }
     
     override func viewDidAppear(_ animated: Bool)
@@ -88,13 +84,6 @@ final class TabBarController: UITabBarController
             self.performSegue(withIdentifier: identifier, sender: sender)
         }
 
-        #if targetEnvironment(simulator)
-        // mukaIPA preview screenshots (CI only): open the cute mmnt window.
-        if UserDefaults.standard.bool(forKey: "mukaPreviewCute")
-        {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.presentCuteMoment() }
-        }
-        #endif
     }
     
     override func performSegue(withIdentifier identifier: String, sender: Any?)
@@ -127,65 +116,6 @@ extension TabBarController
         }
         
         self.selectedIndex = Tab.sources.rawValue
-    }
-}
-
-#if !os(tvOS)
-private extension TabBarController
-{
-    /// mukaIPA: floating "cute mmnt" pill above the tab bar.
-    func addCuteMomentButton()
-    {
-        var configuration = UIButton.Configuration.filled()
-        configuration.title = "cute mmnt"
-        configuration.image = UIImage(systemName: "sparkles")
-        configuration.imagePadding = 6
-        configuration.cornerStyle = .capsule
-        configuration.baseBackgroundColor = MukaTheme.red
-        configuration.baseForegroundColor = .white
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 16)
-        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-            var attributes = attributes
-            attributes.font = UIFont.monospacedSystemFont(ofSize: 14, weight: .heavy)
-            return attributes
-        }
-
-        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
-            self?.presentCuteMoment()
-        })
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.accessibilityIdentifier = "cuteMomentButton"
-        button.layer.shadowColor = MukaTheme.red.cgColor
-        button.layer.shadowOpacity = 0.6
-        button.layer.shadowRadius = 10
-        button.layer.shadowOffset = .zero
-        self.view.addSubview(button)
-
-        NSLayoutConstraint.activate([
-            button.trailingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            button.bottomAnchor.constraint(equalTo: self.tabBar.topAnchor, constant: -12),
-        ])
-    }
-}
-#endif
-
-extension TabBarController
-{
-    @objc func presentCuteMoment()
-    {
-        #if !os(tvOS)
-        guard self.presentedViewController == nil else { return }
-
-        let hostingController = UIHostingController(rootView: CuteMomentView())
-        hostingController.modalPresentationStyle = .pageSheet
-        if let sheet = hostingController.sheetPresentationController
-        {
-            sheet.detents = [.medium(), .large()]
-            sheet.prefersGrabberVisible = true
-            sheet.preferredCornerRadius = 28
-        }
-        self.present(hostingController, animated: true)
-        #endif
     }
 }
 
