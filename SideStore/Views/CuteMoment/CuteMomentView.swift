@@ -192,7 +192,7 @@ final class CuteMomentScene
                 let angle = (Double(i) / Double(count)) * 2 * .pi + .random(in: -0.08...0.08)
                 let speed = baseSpeed * .random(in: 0.75...1.1)
                 self.particles.append(Particle(position: point,
-                                               velocity: CGVector(dx: cos(angle) * speed, dy: sin(angle) * speed),
+                                               velocity: CGVector(dx: CGFloat(Foundation.cos(angle)) * speed, dy: CGFloat(Foundation.sin(angle)) * speed),
                                                glyph: mixedGlyphs ? Self.burstGlyphs.randomElement()! : glyph,
                                                hue: (ringHue + .random(in: -0.05...0.05) + 1).truncatingRemainder(dividingBy: 1),
                                                maxLife: .random(in: 1.1...1.9),
@@ -275,8 +275,8 @@ final class CuteMomentScene
             for i in 0..<flower.petals
             {
                 let angle = Double(i) / Double(flower.petals) * 2 * .pi + flower.age * flower.spin
-                let point = CGPoint(x: center.x + cos(angle) * flower.radius * bloom,
-                                    y: center.y + sin(angle) * flower.radius * bloom)
+                let point = CGPoint(x: center.x + CGFloat(Foundation.cos(angle)) * flower.radius * bloom,
+                                    y: center.y + CGFloat(Foundation.sin(angle)) * flower.radius * bloom)
                 draw(flower.petalGlyph, at: point, size: 15,
                      color: Color(hue: flower.hue, saturation: 0.75, brightness: 1).opacity(alpha))
             }
