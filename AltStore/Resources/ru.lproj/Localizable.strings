@@ -1191,3 +1191,19 @@
 "the same bundle identifier" = "одинаковым Bundle ID";
 "v0.6.0 • Installed" = "v0.6.0 • Установлена";
 "Retrying..." = "Повтор…";
+
+/* mukaIPA: messages with line breaks and quotes */
+"Are you sure you want to clear SideStore's cache?\n\nCache Size: %@" = "Очистить кэш mukaIPA?\n\nРазмер кэша: %@";
+"Changing Anisette config will invalidate your current provisioned Anisette data and you will be signed out.\n\nThis action will require a restart, do you want to proceed?" = "После смены настроек Anisette текущие данные Anisette сбросятся, и вы выйдете из Apple ID.\n\nПонадобится перезапуск. Продолжить?";
+"Do you want to continue? This will download and install from:\n%@" = "Продолжить? Приложение будет скачано и установлено отсюда:\n%@";
+"Do you want to continue? This will install \"%@\"." = "Продолжить? Будет установлено «%@».";
+"Do you want to continue? This will reinstall \"%@\"." = "Продолжить? «%@» будет переустановлено.";
+"Enable Background Refresh to automatically refresh apps in the background when connected to Wi-Fi. \n\nEnable Disable Idle Timeout to allow SideStore to keep your device awake during a refresh or install of any apps." = "«Продление в фоне» само продлевает приложения, когда iPhone подключён к Wi-Fi.\n\n«Не гасить экран» не даёт iPhone заснуть во время продления или установки.";
+"No unexpired provisioning profiles matching '%@' with an imported signing certificate (.p12) were found locally.\n\nPlease go to Settings -> Profiles Management to import and configure a profile with its matching certificate." = "Не найдено действующих профилей для «%@» с импортированным сертификатом подписи (.p12).\n\nОткройте Настройки → Профили и импортируйте профиль вместе с подходящим сертификатом.";
+"Non-developer Apple IDs are limited to 3 active apps and app extensions, and \"%@\" contains %@ %@. Please choose an app to deactivate." = "У бесплатного Apple ID активны максимум 3 приложения и расширения, а в «%1$@» расширений: %2$@. Выберите приложение, которое нужно деактивировать.";
+"The downloaded version of %@ does not match the build number specified by the source.\nExpected version: %@\nFound version: %@" = "Скачанная версия %@ не совпадает с номером сборки, указанным в источнике.\nОжидалась: %@\nНайдена: %@";
+"The downloaded version of %@ does not match the version specified by the source.\nExpected version: %@\nFound version: %@" = "Скачанная версия %@ не совпадает с версией, указанной в источнике.\nОжидалась: %@\nНайдена: %@";
+"To ensure you can continue using SideStore, \nthe app must be reinstalled now using the new certificate. Otherwise, you will be unable to refresh or open SideStore once the old certificate expires." = "Чтобы mukaIPA продолжал работать,\nего нужно сейчас переустановить с новым сертификатом. Иначе, когда старый сертификат истечёт, mukaIPA перестанет открываться и продлевать приложения.";
+"You cannot use special characters such as @, &, *, ', \", -, ." = "Нельзя использовать спецсимволы: @, &, *, ', \", -, .";
+"Your saved preference is **%@**, but the provided pairing file is **%@**.\n\nDo you want to switch and accept **%@** as your current protocol?" = "В настройках выбран протокол **%@**, а файл сопряжения — для **%@**.\n\nПереключиться и сделать **%@** текущим протоколом?";
+"Your saved preference is **%@**, but the provided pairing file is **%@**.\n\nDo you want to switch and accept **%@** as your preferred protocol, or load it without changing your preference?" = "В настройках выбран протокол **%@**, а файл сопряжения — для **%@**.\n\nСделать **%@** основным протоколом или загрузить файл, не меняя настройку?";

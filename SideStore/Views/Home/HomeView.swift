@@ -146,9 +146,12 @@ final class HomeModel: ObservableObject
         guard !self.isCheckingVPN else { return }
         self.isCheckingVPN = true
 
+        // ConnectionConfig is updated on the main thread, so read it here, not in the background task.
+        let peerIp = MukaStatusCheck.tunnelPeerIp
+
         // The check can take up to ~200 ms, so keep it off the main thread.
         Task.detached(priority: .utility) { [weak self] in
-            let isConnected = MukaStatusCheck.isVPNConnected()
+            let isConnected = MukaStatusCheck.isVPNConnected(peerIp: peerIp)
             await MainActor.run { [weak self] in
                 guard let self = self else { return }
                 self.isCheckingVPN = false
@@ -352,7 +355,8 @@ struct HomeView: View
             .frame(maxWidth: .infinity)
         }
         .refreshable {
-            self.model.refresh()
+            // The refresh action is not guaranteed to run on the main thread; the model must be.
+            await MainActor.run { self.model.refresh() }
         }
         .environment(\.colorScheme, .dark)
         .onAppear { self.model.start() }

@@ -298,16 +298,29 @@ enum MukaStatusCheck
     static let localDevVPNConnectURL = URL(string: "localdevvpn://enable?scheme=sidestore")!
     static let localDevVPNAppStoreURL = URL(string: "https://apps.apple.com/app/localdevvpn/id6755608044")!
 
+    /// Tunnel peer to probe: the manual override from Connection settings, else the discovered peer.
+    /// Reads ConnectionConfig, so call it on the main thread.
+    static var tunnelPeerIp: String? {
+        let overrideIp = ConnectionConfig.shared.overrideTunnelPeerIp.trimmingCharacters(in: .whitespacesAndNewlines)
+        return overrideIp.isEmpty ? ConnectionConfig.shared.tunnelPeerIp : overrideIp
+    }
+
     /// True when the LocalDevVPN tunnel is up (or its peer answers within 200 ms).
-    /// Can block for up to ~200 ms — call it off the main thread where possible.
+    /// Can block for up to ~200 ms. Call on the main thread; from background threads use `isVPNConnected(peerIp:)`.
     static func isVPNConnected() -> Bool
+    {
+        self.isVPNConnected(peerIp: self.tunnelPeerIp)
+    }
+
+    /// Thread-safe variant: `peerIp` must be read on the main thread beforehand (see `tunnelPeerIp`).
+    static func isVPNConnected(peerIp: String?) -> Bool
     {
         let hasTunnel = Minimuxer.shared.network.activeInterfaces.contains { info in
             info.name.lowercased().hasPrefix("utun") && info.ip.hasPrefix("10.7.")
         }
         if hasTunnel { return true }
 
-        let targetIp = ConnectionConfig.shared.tunnelPeerIp ?? "10.7.0.1"
+        let targetIp = peerIp ?? "10.7.0.1"
         return !targetIp.isEmpty && Minimuxer.shared.core.testDeviceConnection(ifaddr: targetIp, timeout: 200)
     }
 
