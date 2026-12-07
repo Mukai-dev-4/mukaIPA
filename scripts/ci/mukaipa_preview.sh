@@ -66,20 +66,36 @@ xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/mukaIPA-preview.m
 REC_PID=$!
 sleep 2
 
-# 1) First launch: splash + onboarding (several moments)
+# 1) First launch: splash + onboarding welcome (several moments)
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
 shot 01-first-launch-a 1.5
 shot 01-first-launch-b 2.5
 shot 01-first-launch-c 3
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
 
-# 2) Skip onboarding and visit each tab (splash + two moments of the animated background)
+# Onboarding must be shown only once: the app saves the flag itself as soon as it appears.
+SEEN=$(xcrun simctl spawn "$UDID" defaults read "$BUNDLE_ID" hasCompletedOnboarding 2>/dev/null || echo "missing")
+log "hasCompletedOnboarding after first launch: $SEEN"
+echo "hasCompletedOnboarding after first launch: $SEEN" > "$OUT/onboarding-once-check.txt"
+
+# 2) Every onboarding step (simulator-only "mukaPreviewOnboardingStep" opens a given step)
+steps=(welcome pairing vpn apple-id done)
+for s in 1 2 3 4; do
+    xcrun simctl spawn "$UDID" defaults write "$BUNDLE_ID" hasCompletedOnboarding -bool NO
+    xcrun simctl spawn "$UDID" defaults write "$BUNDLE_ID" mukaPreviewOnboardingStep -int "$s"
+    xcrun simctl launch "$UDID" "$BUNDLE_ID"
+    shot "02-onboarding-${s}-${steps[$s]}" 3.5
+    xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+done
+xcrun simctl spawn "$UDID" defaults delete "$BUNDLE_ID" mukaPreviewOnboardingStep || true
 xcrun simctl spawn "$UDID" defaults write "$BUNDLE_ID" hasCompletedOnboarding -bool YES
-names=(news sources browse my-apps settings)
+
+# 3) Main menu: every tab (splash + two moments of the animated background)
+names=(home sources browse my-apps settings)
 for i in 0 1 2 3 4; do
     xcrun simctl spawn "$UDID" defaults write "$BUNDLE_ID" mukaPreviewTab -int "$i"
     xcrun simctl launch "$UDID" "$BUNDLE_ID"
-    n=$((i + 2))
+    n=$((i + 3))
     [ "$i" = 0 ] && shot "0${n}-splash" 1.2
     shot "0${n}-tab-${names[$i]}-a" 6
     shot "0${n}-tab-${names[$i]}-b" 3.5

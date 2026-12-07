@@ -17,6 +17,65 @@ public enum MukaTheme
     public static let deepRed = UIColor(red: 110.0 / 255.0, green: 0.0, blue: 8.0 / 255.0, alpha: 1.0)
     public static let darkRed = UIColor(red: 42.0 / 255.0, green: 0.0, blue: 4.0 / 255.0, alpha: 1.0)
     public static let black = UIColor(red: 5.0 / 255.0, green: 0.0, blue: 1.0 / 255.0, alpha: 1.0)
+
+    /// SwiftUI versions of the brand colors.
+    public static let redColor = Color(red: 227.0 / 255.0, green: 18.0 / 255.0, blue: 31.0 / 255.0)
+    public static let deepRedColor = Color(red: 110.0 / 255.0, green: 0.0, blue: 8.0 / 255.0)
+    public static let okColor = Color(red: 48.0 / 255.0, green: 209.0 / 255.0, blue: 88.0 / 255.0)
+    public static let warnColor = Color(red: 255.0 / 255.0, green: 159.0 / 255.0, blue: 10.0 / 255.0)
+
+    /// Global UIKit styling (tab bar, switches, progress bars) in brand colors.
+    @MainActor
+    public static func applyAppearance()
+    {
+        UITabBar.appearance().tintColor = MukaTheme.red
+        UITabBar.appearance().unselectedItemTintColor = UIColor.white.withAlphaComponent(0.6)
+        UISwitch.appearance().onTintColor = MukaTheme.red
+        UIProgressView.appearance().progressTintColor = MukaTheme.red
+        UIPageControl.appearance().currentPageIndicatorTintColor = MukaTheme.red
+        UIRefreshControl.appearance().tintColor = UIColor.white
+    }
+}
+
+/// Dark glass card with a thin red edge, used by mukaIPA's SwiftUI screens.
+public struct MukaCard: ViewModifier
+{
+    var cornerRadius: CGFloat = 20
+
+    public func body(content: Content) -> some View
+    {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: self.cornerRadius, style: .continuous)
+                    .fill(Color.black.opacity(0.5))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: self.cornerRadius, style: .continuous)
+                    .stroke(MukaTheme.redColor.opacity(0.35), lineWidth: 1)
+            )
+    }
+}
+
+public extension View
+{
+    func mukaCard(cornerRadius: CGFloat = 20) -> some View
+    {
+        self.modifier(MukaCard(cornerRadius: cornerRadius))
+    }
+}
+
+public extension Text
+{
+    /// Small red monospaced section caption, e.g. "СТАТУС".
+    func mukaCaption() -> Text
+    {
+        self
+            .font(.system(size: 12, weight: .heavy, design: .monospaced))
+            .foregroundColor(MukaTheme.redColor)
+            .kerning(1.5)
+    }
 }
 
 /// Full-size animated background. Put it behind transparent content (see `TabBarController`).

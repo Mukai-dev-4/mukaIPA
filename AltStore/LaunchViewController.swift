@@ -15,6 +15,8 @@ import SwiftUI
 
 final class LaunchViewController: UIViewController {
     private var didFinishLaunching = false
+    private var isShowingOnboarding = false // mukaIPA
+    private var onboardingFinishedEarly = false // mukaIPA: onboarding was closed before the database finished starting
     private var retries = 0
     private var maxRetries = 3
     private var splashViewModel = SplashViewModel()
@@ -28,11 +30,22 @@ final class LaunchViewController: UIViewController {
 
         #if !os(tvOS)
             if !UserDefaults.standard.hasCompletedOnboarding {
+                // mukaIPA: remember that onboarding is on screen; the flag itself is saved
+                // as soon as onboarding appears, so it is only ever shown once.
+                self.isShowingOnboarding = true
                 let hostingController = UIHostingController(rootView: OnboardingView { [weak self] in
                     Task { @MainActor in
-                        self?.transitionToMainInterface()
+                        guard let self = self else { return }
+                        if self.didFinishLaunching {
+                            self.transitionToMainInterface()
+                        } else {
+                            // "Пропустить" can be tapped before the database is ready;
+                            // finishLaunching() opens the main interface as soon as it is.
+                            self.onboardingFinishedEarly = true
+                        }
                     }
                 })
+                hostingController.view.backgroundColor = MukaTheme.black
                 embed(child: hostingController)
                 return
             }
@@ -96,7 +109,7 @@ final class LaunchViewController: UIViewController {
     @MainActor
     func displayError(_ msg: String) {
         debugLog("[SideStore] \(msg)")
-        let alert = UIAlertController(title: "Error launching SideStore", message: msg, preferredStyle: .alert)
+        let alert = UIAlertController(title: "Ошибка запуска mukaIPA", message: msg, preferredStyle: .alert)
         self.present(alert, animated: true)
     }
     
@@ -154,7 +167,7 @@ final class LaunchViewController: UIViewController {
         }
 
         let nsError = error as NSError
-        let title = nsError.userInfo[NSLocalizedFailureErrorKey] as? String ?? NSLocalizedString("Unable to Launch SideStore", comment: "")
+        let title = nsError.userInfo[NSLocalizedFailureErrorKey] as? String ?? NSLocalizedString("Не удалось запустить mukaIPA", comment: "")
         let desc = ([nsError.debugDescription] + nsError.underlyingErrors.map { ($0 as NSError).debugDescription }).joined(separator: "\n\n")
         return (title: title, message: desc, extraActions: [])
     }
@@ -164,11 +177,14 @@ final class LaunchViewController: UIViewController {
         guard !didFinishLaunching else { return }
 
         #if !os(tvOS)
-            if !UserDefaults.standard.hasCompletedOnboarding {
+            if self.isShowingOnboarding {
                 await AppManager.shared.reconcileInstalledApps()
                 AppManager.shared.updateAllSources { _ in }
                 updateKnownSources()
                 didFinishLaunching = true
+                if self.onboardingFinishedEarly {
+                    transitionToMainInterface()
+                }
                 return
             }
         #endif
@@ -225,6 +241,8 @@ final class LaunchViewController: UIViewController {
             
             Task.detached { @MainActor [weak self] in
                 guard let self = self else { return }
+                // mukaIPA: a pairing file imported during onboarding is used right away (no restart needed).
+                await AppBootManager.shared.startMinimuxerIfNeeded()
                 if AppBootManager.shared.needsPairingPrompt {
                     await AppBootManager.shared.promptForPairing(on: self)
                 }

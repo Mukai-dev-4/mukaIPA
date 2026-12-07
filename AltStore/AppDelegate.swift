@@ -83,7 +83,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Warning: this affects all screens through out the app, and basically overrides storyboard
         let stackViewAppearance = UIStackView.appearance(whenContainedInInstancesOf: [UINavigationBar.self])
         stackViewAppearance.spacing = -8        // adjust as needed
-        
+
+        // mukaIPA: red/black styling for tab bar, switches and progress bars.
+        MukaTheme.applyAppearance()
+
         let dateFormatter = DateFormatter()
         dateFormatter.dateStyle = .medium
         dateFormatter.timeStyle = .medium

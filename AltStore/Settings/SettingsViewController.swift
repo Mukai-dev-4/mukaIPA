@@ -639,8 +639,10 @@ private extension SettingsViewController
         //     let isHidden = !(UserDefaults.standard.isCowExploitSupported && UserDefaults.standard.isDebugModeEnabled)
         //     return isHidden
 
-        // mukaIPA: hide SideStore Patreon and credits (external links).
-        case .patreon, .credits: return true
+        // mukaIPA: hide SideStore Patreon and credits (external links), SideStore's alternate
+        // app icons (.display) and SideStore beta/nightly updates (.betaTesting) — mukaIPA updates
+        // come from its own source.
+        case .patreon, .credits, .display, .betaTesting: return true
 
         default: return false
         }

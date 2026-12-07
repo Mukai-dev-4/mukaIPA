@@ -170,7 +170,7 @@
 		<string>_vnc._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>SideStore can use local network access to discover Bonjour (mDNS) services on your network. This is not required for core functionality.</string>
+	<string>mukaIPA использует локальную сеть, чтобы находить службы Bonjour (mDNS). Для основной работы это не обязательно.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>RefreshAllIntent</string>
@@ -242,9 +242,9 @@
 		<string>processing</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>SideStore uses location updates to keep background operations active.</string>
+	<string>mukaIPA использует геопозицию, чтобы фоновое продление приложений не прерывалось. Данные о местоположении никуда не отправляются.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>SideStore uses location updates to keep background operations active.</string>
+	<string>mukaIPA использует геопозицию, чтобы фоновое продление приложений не прерывалось. Данные о местоположении никуда не отправляются.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

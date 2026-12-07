@@ -2910,3 +2910,22 @@ extension MyAppsViewController {
         self.resign(installedApp)
     }
 }
+
+// MARK: - mukaIPA Home shortcuts
+
+extension MyAppsViewController
+{
+    /// Opens the "install app" menu, same as the "+" button.
+    func mukaPresentInstallOptions()
+    {
+        let barButtonItem = self.navigationItem.leftBarButtonItem ?? UIBarButtonItem()
+        self.sideloadApp(barButtonItem)
+    }
+
+    /// Refreshes every app, same as "Refresh All".
+    func mukaRefreshAll()
+    {
+        let barButtonItem = self.navigationItem.rightBarButtonItem ?? UIBarButtonItem()
+        self.refreshAllApps(barButtonItem)
+    }
+}

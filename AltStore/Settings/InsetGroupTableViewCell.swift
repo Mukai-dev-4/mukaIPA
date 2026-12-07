@@ -35,6 +35,9 @@ class InsetGroupTableViewCell: UITableViewCell
     
     private let separatorView = UIView()
     private let insetView = UIView()
+
+    /// mukaIPA: dark "glass" cell background over the red/black animated background.
+    static let mukaGlassColor = UIColor(white: 0.0, alpha: 0.5)
     
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?)
     {
@@ -58,7 +61,7 @@ class InsetGroupTableViewCell: UITableViewCell
         self.selectionStyle = .none
         
         self.separatorView.translatesAutoresizingMaskIntoConstraints = false
-        self.separatorView.backgroundColor = UIColor.white.withAlphaComponent(0.25)
+        self.separatorView.backgroundColor = UIColor.white.withAlphaComponent(0.08) // mukaIPA: thin separator on dark glass
         self.addSubview(self.separatorView)
         
         self.insetView.layer.masksToBounds = true
@@ -68,7 +71,7 @@ class InsetGroupTableViewCell: UITableViewCell
         if let bgColor = self.backgroundColor, bgColor != .clear {
             self.insetView.backgroundColor = bgColor
         } else {
-            self.insetView.backgroundColor = UIColor.white.withAlphaComponent(0.25)
+            self.insetView.backgroundColor = InsetGroupTableViewCell.mukaGlassColor
         }
         self.backgroundColor = nil
         
@@ -141,11 +144,11 @@ private extension InsetGroupTableViewCell
         
         if self.isSelectable && (self.isHighlighted || self.isSelected)
         {
-            self.insetView.backgroundColor = UIColor.white.withAlphaComponent(0.55)
+            self.insetView.backgroundColor = MukaTheme.red.withAlphaComponent(0.35) // mukaIPA: red highlight
         }
         else
         {
-            self.insetView.backgroundColor = UIColor.white.withAlphaComponent(0.25)
+            self.insetView.backgroundColor = InsetGroupTableViewCell.mukaGlassColor
         }
     }
 }

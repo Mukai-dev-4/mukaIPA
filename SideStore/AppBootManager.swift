@@ -26,14 +26,28 @@ public final class AppBootManager {
         get { lock.withLock { cachedNeedsSideJITPrompt } }
         set { lock.withLock { cachedNeedsSideJITPrompt = newValue } }
     }
-    
+
+    // mukaIPA: lets a pairing file imported after boot (onboarding, setup wizard) be used without a restart.
+    private var cachedDidAttemptMinimuxerStart = false
+    public var didAttemptMinimuxerStart: Bool {
+        get { lock.withLock { cachedDidAttemptMinimuxerStart } }
+        set { lock.withLock { cachedDidAttemptMinimuxerStart = newValue } }
+    }
+
+    private var cachedIsBootSequenceFinished = false
+    public var isBootSequenceFinished: Bool {
+        get { lock.withLock { cachedIsBootSequenceFinished } }
+        set { lock.withLock { cachedIsBootSequenceFinished = newValue } }
+    }
+
     private init() {}
     
 
     public nonisolated func startMinimuxer(pairingFile: String) async throws {
         debugLog("[AppBootManager] startMinimuxer() entered")
         defer { debugLog("[AppBootManager] startMinimuxer() exited") }
-        
+        self.didAttemptMinimuxerStart = true
+
         if UserDefaults.standard.enableEMPforWireguard {
             debugLog("[AppBootManager] Starting EMProxy before minimuxer...")
             try await startEMProxy()
@@ -104,10 +118,34 @@ public final class AppBootManager {
         }
     }
     
+    /// mukaIPA: starts minimuxer with the saved pairing file if that hasn't happened yet in this session
+    /// (the file was imported after boot, e.g. in onboarding). `force` restarts it with a newly chosen file.
+    /// Needs proper testing on device.
+    public nonisolated func startMinimuxerIfNeeded(force: Bool = false) async {
+        // The boot sequence may be starting minimuxer right now; let it finish first (max ~10 s).
+        var waitedSteps = 0
+        while !self.isBootSequenceFinished && waitedSteps < 50 {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            waitedSteps += 1
+        }
+
+        guard force || !self.didAttemptMinimuxerStart else { return }
+        guard let pairingFile = PairingFileManager.shared.fetchPairingFile() else { return }
+
+        do {
+            try await self.startMinimuxer(pairingFile: pairingFile)
+        } catch {
+            debugLog("[AppBootManager] startMinimuxerIfNeeded(): failed to start minimuxer: \(error)")
+        }
+    }
+
     public nonisolated func performBootSequence() async {
         debugLog("[AppBootManager] performBootSequence() entered")
-        defer { debugLog("[AppBootManager] performBootSequence() exited") }
-        
+        defer {
+            self.isBootSequenceFinished = true
+            debugLog("[AppBootManager] performBootSequence() exited")
+        }
+
         async let jitCheck: Void = {
             debugLog("[AppBootManager] performBootSequence(): JIT check starting")
             defer { debugLog("[AppBootManager] performBootSequence(): JIT check completed") }
@@ -134,9 +172,8 @@ public final class AppBootManager {
             PairingFileManager.shared.migratePairingFilesIfNeeded()
             
             guard let pf = PairingFileManager.shared.fetchPairingFile() else {
-                #if !targetEnvironment(simulator)
-                self.needsPairingPrompt = true
-                #endif
+                // mukaIPA: no pairing file yet. Don't nag with a popup on every launch;
+                // the Home screen shows the setup status with an "Add" button instead.
                 return
             }
 

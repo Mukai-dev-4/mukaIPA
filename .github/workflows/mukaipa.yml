@@ -8,9 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "macOS runner label (if macos-26 is stuck in the queue)"
+        description: "macOS runner for the IPA build (Intel runners are easier to get than arm64)"
         required: false
-        default: "macos-26"
+        default: "macos-15-intel"
+      preview_runner:
+        description: "Runner for simulator screenshots (must be arm64, e.g. macos-15 or macos-26)"
+        required: false
+        default: "macos-15"
 
 concurrency:
   group: mukaipa-${{ github.ref }}
@@ -28,7 +32,7 @@ env:
 jobs:
   build:
     name: Build mukaIPA.ipa
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 150
 
     steps:
@@ -194,7 +198,8 @@ jobs:
     # Screenshots + video from the iOS Simulator so the design can be checked without an iPhone.
     # Runs in parallel with the IPA build and can never make the IPA build fail.
     name: Simulator preview (screenshots + video)
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    # The simulator build needs an arm64 Mac (some frameworks have no x86_64 simulator slice).
+    runs-on: ${{ inputs.preview_runner || 'macos-15' }}
     timeout-minutes: 90
     continue-on-error: true
 

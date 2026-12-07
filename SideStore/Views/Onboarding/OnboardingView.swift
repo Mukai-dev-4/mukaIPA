@@ -5,6 +5,10 @@
 //  Created by SternXD on 9/13/26.
 //  Copyright © 2026 SideStore. All rights reserved.
 //
+//  mukaIPA: red/black "digital" restyle with Russian texts. Onboarding is shown only once:
+//  the flag is saved as soon as it appears, and every step can be skipped
+//  (everything can be finished later from the Home tab).
+//
 
 import Minimuxer
 import SwiftUI
@@ -12,181 +16,311 @@ import UniformTypeIdentifiers
 
 struct OnboardingView: View {
     var onFinish: (() -> Void)? = nil
-    @State private var currentStep = 0
+    @State private var currentStep = OnboardingView.initialStep
+    @State private var isMovingForward = true
+    @State private var didFinish = false
     private let totalSteps = 5
+
+    private var isLastStep: Bool { currentStep == totalSteps - 1 }
+    private var canGoBack: Bool { currentStep > 0 && !isLastStep }
+
+    private static var initialStep: Int {
+        #if targetEnvironment(simulator)
+        // CI preview screenshots only (never in device builds): open the requested step.
+        return min(max(UserDefaults.standard.integer(forKey: "mukaPreviewOnboardingStep"), 0), 4)
+        #else
+        return 0
+        #endif
+    }
 
     var body: some View {
         ZStack {
-            #if !os(tvOS)
-                Color(.systemBackground).ignoresSafeArea()
-            #else
-                Color.black.ignoresSafeArea()
-            #endif
+            MukaAnimatedBackground()
+                .ignoresSafeArea()
+
+            LinearGradient(
+                colors: [Color.black.opacity(0.25), Color.black.opacity(0.7)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
 
             VStack(spacing: 0) {
                 topBar
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
 
-                TabView(selection: $currentStep) {
-                    WelcomeStep(onNext: { currentStep += 1 })
-                        .tag(0)
-
-                    PairingFileStep(onNext: { currentStep += 1 })
-                        .tag(1)
-
-                    LocalDevVPNStep(onNext: { currentStep += 1 })
-                        .tag(2)
-
-                    AppleIDStep(onNext: { currentStep += 1 })
-                        .tag(3)
-
-                    CompleteStep(onFinish: complete)
-                        .tag(4)
+                ZStack {
+                    stepView
+                        .id(currentStep)
+                        .transition(stepTransition)
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .animation(.easeInOut(duration: 0.25), value: currentStep)
-                #if !os(tvOS)
-                    .highPriorityGesture(
-                        DragGesture().onEnded { value in
-                            if value.translation.width > 50, currentStep > 0, currentStep < totalSteps - 1 {
-                                withAnimation(.easeInOut(duration: 0.25)) {
-                                    currentStep -= 1
-                                }
-                            }
-                        }
-                    )
-                #endif
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
             }
+        }
+        .environment(\.colorScheme, .dark)
+        #if !os(tvOS)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30).onEnded { value in
+                // Swipe right to go back (only clearly horizontal swipes, so scrolling still works).
+                guard abs(value.translation.width) > abs(value.translation.height) * 1.6 else { return }
+                if value.translation.width > 80 {
+                    goBack()
+                }
+            }
+        )
+        #endif
+        .onAppear {
+            // Shown only once: even if mukaIPA is closed halfway through,
+            // the next launch goes straight to the main menu.
+            UserDefaults.standard.hasCompletedOnboarding = true
         }
     }
 
+    @ViewBuilder
+    private var stepView: some View {
+        switch currentStep {
+        case 0: WelcomeStep(onNext: goForward)
+        case 1: PairingFileStep(onNext: goForward)
+        case 2: LocalDevVPNStep(onNext: goForward)
+        case 3: AppleIDStep(onNext: goForward)
+        default: CompleteStep(onFinish: complete)
+        }
+    }
+
+    private var stepTransition: AnyTransition {
+        .asymmetric(
+            insertion: .move(edge: isMovingForward ? .trailing : .leading).combined(with: .opacity),
+            removal: .move(edge: isMovingForward ? .leading : .trailing).combined(with: .opacity)
+        )
+    }
+
     private var topBar: some View {
-        ZStack {
+        HStack(spacing: 12) {
+            SwiftUI.Button(action: goBack) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Color.white.opacity(0.08)))
+                    .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 1))
+            }
+            .opacity(canGoBack ? 1 : 0)
+            .disabled(!canGoBack)
+            .accessibilityLabel(Text("Назад"))
+
             HStack(spacing: 6) {
                 ForEach(0 ..< totalSteps, id: \.self) { index in
-                    Circle()
-                        .fill(index == currentStep ? Color.accentColor : Color.primary.opacity(0.18))
-                        .frame(width: 6, height: 6)
+                    Capsule()
+                        .fill(index <= currentStep ? MukaTheme.redColor : Color.white.opacity(0.15))
+                        .frame(height: 4)
+                        .shadow(color: index == currentStep ? MukaTheme.redColor.opacity(0.9) : .clear, radius: 4)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(.ultraThinMaterial)
-            .clipShape(Capsule())
+            .frame(maxWidth: .infinity)
+            .animation(.easeInOut(duration: 0.3), value: currentStep)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Шаг \(currentStep + 1) из \(totalSteps)"))
 
-            if currentStep > 0 && currentStep < totalSteps - 1 {
-                HStack {
-                    SwiftUI.Button(action: { currentStep -= 1 }) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.accentColor)
-                            .frame(width: 32, height: 32)
-                    }
-                    Spacer()
-                }
+            SwiftUI.Button(action: complete) {
+                Text("Пропустить")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Color.white.opacity(0.9))
+                    .padding(.horizontal, 12)
+                    .frame(height: 32)
+                    .background(Capsule().fill(Color.white.opacity(0.08)))
+                    .overlay(Capsule().stroke(MukaTheme.redColor.opacity(0.55), lineWidth: 1))
             }
+            .opacity(isLastStep ? 0 : 1)
+            .disabled(isLastStep)
         }
         .frame(height: 44)
     }
 
+    private func move(to step: Int) {
+        let forward = step > currentStep
+        if forward != isMovingForward {
+            // Update the direction first so both the leaving and the arriving page slide the same way.
+            isMovingForward = forward
+            Task { @MainActor in
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
+                    currentStep = step
+                }
+            }
+        } else {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
+                currentStep = step
+            }
+        }
+    }
+
+    private func goForward() {
+        guard currentStep < totalSteps - 1 else { return }
+        move(to: currentStep + 1)
+    }
+
+    private func goBack() {
+        guard canGoBack else { return }
+        move(to: currentStep - 1)
+    }
+
     private func complete() {
+        guard !didFinish else { return }
+        didFinish = true
         UserDefaults.standard.hasCompletedOnboarding = true
         UserDefaults.standard.synchronize()
         onFinish?()
     }
 }
 
-private struct WelcomeStep: View {
-    let onNext: () -> Void
-    @State private var isBreathing = false
+// MARK: - Page layout
 
-    var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
+/// Common page layout: hero, caption, title, subtitle and content scroll;
+/// the action buttons stay pinned to the bottom.
+private struct OnboardingPage<Hero: View, Content: View, Actions: View>: View {
+    let caption: String
+    let title: String
+    let subtitle: String
+    let hero: Hero
+    let content: Content
+    let actions: Actions
 
-            Image(uiImage: UIImage(named: "AppIcon") ?? UIImage(named: "AppIcon60x60") ?? UIImage(systemName: "app.fill")!)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 96, height: 96)
-                .cornerRadius(22)
-                .shadow(color: Color.black.opacity(0.15), radius: 8, x: 0, y: 4)
-                .scaleEffect(isBreathing ? 1.05 : 1.0)
-                .animation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true), value: isBreathing)
-                .onAppear { isBreathing = true }
-
-            VStack(spacing: 8) {
-                Text(NSLocalizedString("Welcome to mukaIPA", comment: ""))
-                    .font(.system(size: 28, weight: .bold))
-                    .multilineTextAlignment(.center)
-
-                Text(NSLocalizedString("Sideload and refresh apps directly on your device, untethered from a computer.", comment: ""))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
-            VStack(alignment: .leading, spacing: 18) {
-                featureRow(
-                    icon: "arrow.triangle.2.circlepath",
-                    color: .blue,
-                    title: NSLocalizedString("On-Device Sideloading", comment: ""),
-                    description: NSLocalizedString("Install and refresh apps using an on-device local loopback VPN tunnel.", comment: "")
-                )
-
-                featureRow(
-                    icon: "doc.badge.gearshape",
-                    color: .orange,
-                    title: NSLocalizedString("Device Pairing", comment: ""),
-                    description: String(
-                        format: NSLocalizedString("A one-time pairing file connects mukaIPA to %@ device services.", comment: ""),
-                        ProcessInfo.processInfo.platformName
-                    )
-                )
-
-                featureRow(
-                    icon: "person.crop.circle.badge.checkmark",
-                    color: .green,
-                    title: NSLocalizedString("Personal Signing", comment: ""),
-                    description: NSLocalizedString("Use your own Apple ID to sign apps with standard development certificates.", comment: "")
-                )
-            }
-            .frame(maxWidth: 420)
-            .padding(.horizontal, 28)
-            .padding(.top, 12)
-
-            Spacer()
-
-            SwiftUI.Button(action: onNext) {
-                Text(NSLocalizedString("Get Started", comment: ""))
-                    .font(.headline)
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.accentColor)
-                    .cornerRadius(14)
-            }
-            .frame(maxWidth: 420)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
-        }
+    init(
+        caption: String,
+        title: String,
+        subtitle: String,
+        @ViewBuilder hero: () -> Hero,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder actions: () -> Actions
+    ) {
+        self.caption = caption
+        self.title = title
+        self.subtitle = subtitle
+        self.hero = hero()
+        self.content = content()
+        self.actions = actions()
     }
 
-    private func featureRow(icon: String, color: Color, title: String, description: String) -> some View {
-        HStack(alignment: .top, spacing: 16) {
-            Image(systemName: icon)
-                .font(.system(size: 24))
-                .foregroundColor(color)
-                .frame(width: 32, height: 32)
+    var body: some View {
+        VStack(spacing: 0) {
+            GeometryReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 20) {
+                        hero
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.headline)
-                Text(description)
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
+                        VStack(spacing: 10) {
+                            Text(caption)
+                                .mukaCaption()
+
+                            Text(title)
+                                .font(.system(size: 30, weight: .heavy, design: .rounded))
+                                .foregroundColor(.white)
+                                .multilineTextAlignment(.center)
+                                .minimumScaleFactor(0.7)
+
+                            Text(subtitle)
+                                .font(.subheadline)
+                                .foregroundColor(Color.white.opacity(0.72))
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        content
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: 480)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                }
             }
+
+            VStack(spacing: 10) {
+                actions
+            }
+            .frame(maxWidth: 480)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
+            .padding(.bottom, 14)
+        }
+    }
+}
+
+private struct FeatureCard: View {
+    let icon: String
+    let title: String
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundColor(MukaTheme.redColor)
+                .frame(width: 42, height: 42)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(MukaTheme.redColor.opacity(0.15))
+                )
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(.white)
+                Text(text)
+                    .font(.footnote)
+                    .foregroundColor(Color.white.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .mukaCard(cornerRadius: 18)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Steps
+
+private struct WelcomeStep: View {
+    let onNext: () -> Void
+
+    private var appIcon: UIImage? {
+        UIImage(named: "AppIcon") ?? UIImage(named: "AppIcon60x60")
+    }
+
+    var body: some View {
+        OnboardingPage(
+            caption: "ДОБРО ПОЖАЛОВАТЬ",
+            title: "mukaIPA",
+            subtitle: "Установка и продление IPA прямо на iPhone — без компьютера под рукой."
+        ) {
+            MukaHeroIcon(systemName: "app.fill", image: appIcon, size: 104)
+        } content: {
+            VStack(spacing: 12) {
+                FeatureCard(
+                    icon: "square.and.arrow.down.on.square.fill",
+                    title: "Свои IPA без ПК",
+                    text: "Выберите .ipa в «Файлах» — mukaIPA сам подпишет и установит его."
+                )
+                FeatureCard(
+                    icon: "arrow.triangle.2.circlepath",
+                    title: "Продление в один тап",
+                    text: "Подпись бесплатного аккаунта живёт 7 дней. Продлевайте все приложения одной кнопкой."
+                )
+                FeatureCard(
+                    icon: "lock.shield.fill",
+                    title: "Ваш Apple ID",
+                    text: "Приложения подписываются вашим бесплатным Apple ID, вход идёт через серверы Apple."
+                )
+            }
+        } actions: {
+            SwiftUI.Button(action: onNext) {
+                HStack(spacing: 8) {
+                    Text("Начать настройку")
+                    Image(systemName: "arrow.right")
+                }
+            }
+            .buttonStyle(MukaPrimaryButtonStyle())
         }
     }
 }
@@ -200,103 +334,73 @@ private struct PairingFileStep: View {
     private let contentTypes: [UTType] = PairingFileManager.supportedContentTypes
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
-
-            Image(systemName: hasPairingFile ? "checkmark.seal.fill" : "doc.badge.gearshape.fill")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 80, height: 80)
-                .foregroundColor(hasPairingFile ? .green : .accentColor)
-                .animation(.easeInOut, value: hasPairingFile)
-
-            VStack(spacing: 8) {
-                Text(NSLocalizedString("Pairing File", comment: ""))
-                    .font(.system(size: 28, weight: .bold))
-
-                Text(String(
-                    format: NSLocalizedString("mukaIPA uses a pairing file (.mobiledevicepairing or .plist) generated by your computer to talk to %@ device services.", comment: ""),
-                    ProcessInfo.processInfo.platformName
-                ))
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-            }
-
-            if hasPairingFile {
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.green)
-                    Text(NSLocalizedString("Pairing file detected and loaded.", comment: ""))
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
-                }
-                .padding(.vertical, 4)
-            }
-
+        OnboardingPage(
+            caption: "ШАГ 1 ИЗ 3",
+            title: "Файл сопряжения",
+            subtitle: "Нужен один раз: через него mukaIPA общается со службами iPhone и может устанавливать приложения."
+        ) {
+            MukaHeroIcon(
+                systemName: hasPairingFile ? "checkmark.seal.fill" : "doc.badge.gearshape.fill",
+                tint: hasPairingFile ? MukaTheme.okColor : MukaTheme.redColor
+            )
+        } content: {
             VStack(spacing: 12) {
-                #if !os(tvOS)
-                    SwiftUI.Button(action: { isShowingFilePicker = true }) {
-                        HStack(spacing: 8) {
-                            Image(systemName: "square.and.arrow.down")
-                            Text(hasPairingFile
-                                ? NSLocalizedString("Choose Different File", comment: "")
-                                : NSLocalizedString("Select Pairing File", comment: ""))
-                        }
-                        .font(.headline)
-                        .foregroundColor(.accentColor)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(.ultraThinMaterial)
-                        .cornerRadius(12)
+                if hasPairingFile {
+                    MukaStatusRow(
+                        icon: "doc.fill",
+                        title: "Файл загружен",
+                        detail: "Сопряжение настроено — можно идти дальше.",
+                        level: .ok
+                    )
+                    .mukaCard(cornerRadius: 18)
+                } else {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("КАК ПОЛУЧИТЬ ФАЙЛ").mukaCaption()
+                        MukaNumberedStep(number: 1, text: "Подключите iPhone к компьютеру кабелем и нажмите «Доверять».")
+                        MukaNumberedStep(number: 2, text: "Создайте файл сопряжения программой для ПК (например, iloader или JitterbugPair).")
+                        MukaNumberedStep(number: 3, text: "Перекиньте файл .mobiledevicepairing или .plist на iPhone — в «Файлы», через AirDrop или Telegram.")
+                        MukaNumberedStep(number: 4, text: "Нажмите «Выбрать файл» и укажите его.")
                     }
-
-                    SwiftUI.Button(action: {
-                        UIApplication.shared.open(AppConstants.URLs.pairingDocumentation)
-                    }) {
-                        Text(NSLocalizedString("How do I get a pairing file?", comment: ""))
-                            .font(.footnote)
-                            .foregroundColor(.accentColor)
-                    }
-                #endif
+                    .mukaCard(cornerRadius: 18)
+                }
 
                 if let errorMessage {
-                    Text(errorMessage)
-                        .font(.footnote)
-                        .foregroundColor(.red)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 16)
+                    MukaErrorBanner(text: errorMessage)
                 }
             }
-            .frame(maxWidth: 420)
-            .padding(.horizontal, 32)
-
-            Spacer()
-
-            VStack(spacing: 12) {
+            .animation(.easeInOut(duration: 0.25), value: hasPairingFile)
+        } actions: {
+            #if !os(tvOS)
+            if hasPairingFile {
                 SwiftUI.Button(action: onNext) {
-                    Text(NSLocalizedString("Continue", comment: ""))
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(hasPairingFile ? Color.accentColor : Color.gray.opacity(0.4))
-                        .cornerRadius(14)
-                }
-                .disabled(!hasPairingFile)
-
-                if !hasPairingFile {
-                    SwiftUI.Button(action: onNext) {
-                        Text(NSLocalizedString("Set Up Later", comment: ""))
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
+                    HStack(spacing: 8) {
+                        Text("Продолжить")
+                        Image(systemName: "arrow.right")
                     }
                 }
+                .buttonStyle(MukaPrimaryButtonStyle())
+
+                SwiftUI.Button(action: { isShowingFilePicker = true }) {
+                    Label("Выбрать другой файл", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(MukaSecondaryButtonStyle())
+            } else {
+                SwiftUI.Button(action: { isShowingFilePicker = true }) {
+                    Label("Выбрать файл", systemImage: "folder.fill")
+                }
+                .buttonStyle(MukaPrimaryButtonStyle())
+
+                SwiftUI.Button(action: onNext) {
+                    Text("Настроить позже")
+                }
+                .buttonStyle(MukaTextButtonStyle())
             }
-            .frame(maxWidth: 420)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
+            #else
+            SwiftUI.Button(action: onNext) {
+                Text("Продолжить")
+            }
+            .buttonStyle(MukaPrimaryButtonStyle())
+            #endif
         }
         #if !os(tvOS)
         .fileImporter(
@@ -311,7 +415,6 @@ private struct PairingFileStep: View {
                     try PairingFileManager.shared.importPairingFile(from: url)
                     hasPairingFile = true
                     errorMessage = nil
-                    onNext()
                 } catch {
                     errorMessage = error.localizedDescription
                 }
@@ -326,200 +429,110 @@ private struct PairingFileStep: View {
 private struct LocalDevVPNStep: View {
     let onNext: () -> Void
     @State private var isConnected = false
+    @State private var isInstalled = false
     @State private var errorMessage: String? = nil
 
-    private let vpnSchemeURL = URL(string: "localdevvpn://")!
-    private let vpnConnectURL = URL(string: "localdevvpn://enable?scheme=sidestore")!
-    private let appStoreURL = URL(string: "https://apps.apple.com/app/localdevvpn/id6755608044")!
-
-    private var isInstalled: Bool {
-        UIApplication.shared.canOpenURL(vpnSchemeURL)
+    private var statusDetail: String {
+        if isConnected { return "Туннель активен — всё готово." }
+        if isInstalled { return "Нажмите «Включить VPN» и вернитесь сюда." }
+        return "Сначала установите LocalDevVPN из App Store."
     }
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
-
-            ZStack(alignment: .bottomTrailing) {
-                if let uiImage = UIImage(named: "LocalDevVPN") {
-                    Image(uiImage: uiImage)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 88, height: 88)
-                        .cornerRadius(20)
-                        .shadow(color: Color.black.opacity(0.15), radius: 8, x: 0, y: 4)
-                } else {
-                    Image(systemName: "network")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 80, height: 80)
-                        .foregroundColor(.accentColor)
-                }
-
-                if isConnected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 24))
-                        .foregroundColor(.green)
-                    #if !os(tvOS)
-                        .background(Circle().fill(Color(.systemBackground)))
-                    #else
-                        .background(Circle().fill(Color.black))
-                    #endif
-                        .offset(x: 4, y: 4)
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
-            .animation(.easeInOut, value: isConnected)
-
-            VStack(spacing: 8) {
-                Text(NSLocalizedString("LocalDevVPN", comment: ""))
-                    .font(.system(size: 28, weight: .bold))
-
-                Text(NSLocalizedString("mukaIPA communicates with on-device services over a local loopback VPN. Enable LocalDevVPN before verifying.", comment: ""))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
-            if isConnected {
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.green)
-                    Text(NSLocalizedString("LocalDevVPN is connected.", comment: ""))
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
-                }
-                .padding(.vertical, 4)
-            }
-
+        OnboardingPage(
+            caption: "ШАГ 2 ИЗ 3",
+            title: "LocalDevVPN",
+            subtitle: "mukaIPA общается с iPhone через локальный VPN-туннель. Трафик не уходит в интернет — всё остаётся на устройстве."
+        ) {
+            MukaHeroIcon(
+                systemName: "network",
+                image: UIImage(named: "LocalDevVPN"),
+                tint: isConnected ? MukaTheme.okColor : MukaTheme.redColor
+            )
+        } content: {
             VStack(spacing: 12) {
+                MukaStatusRow(
+                    icon: "bolt.horizontal.fill",
+                    title: isConnected ? "VPN подключён" : "VPN не подключён",
+                    detail: statusDetail,
+                    level: isConnected ? .ok : .warning
+                )
+                .mukaCard(cornerRadius: 18)
+
                 if !isConnected {
-                    SwiftUI.Button(action: verifyVPN) {
-                        HStack(spacing: 8) {
-                            Image(systemName: "bolt.horizontal.fill")
-                            Text(NSLocalizedString("Verify VPN", comment: ""))
-                        }
-                        .font(.headline)
-                        .foregroundColor(.accentColor)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(.ultraThinMaterial)
-                        .cornerRadius(12)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("КАК ВКЛЮЧИТЬ").mukaCaption()
+                        MukaNumberedStep(number: 1, text: "Установите бесплатное приложение LocalDevVPN из App Store.")
+                        MukaNumberedStep(number: 2, text: "Нажмите «Включить VPN» — откроется LocalDevVPN. Разрешите добавить VPN.")
+                        MukaNumberedStep(number: 3, text: "Вернитесь в mukaIPA — статус обновится сам.")
                     }
+                    .mukaCard(cornerRadius: 18)
                 }
 
                 if let errorMessage {
-                    VStack(spacing: 8) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundColor(.orange)
-                            Text(errorMessage)
-                                .font(.footnote)
-                                .foregroundColor(.secondary)
-                        }
-                        .multilineTextAlignment(.center)
-
-                        if !isInstalled {
-                            SwiftUI.Button(action: {
-                                UIApplication.shared.open(appStoreURL)
-                            }) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "arrow.down.app")
-                                    Text(NSLocalizedString("Get LocalDevVPN on App Store", comment: ""))
-                                }
-                                .font(.subheadline.weight(.medium))
-                                .foregroundColor(.accentColor)
-                            }
-                        }
+                    MukaErrorBanner(text: errorMessage)
+                }
+            }
+            .animation(.easeInOut(duration: 0.25), value: isConnected)
+        } actions: {
+            if isConnected {
+                SwiftUI.Button(action: onNext) {
+                    HStack(spacing: 8) {
+                        Text("Продолжить")
+                        Image(systemName: "arrow.right")
                     }
-                    .padding(.horizontal, 16)
                 }
-            }
-            .frame(maxWidth: 420)
-            .padding(.horizontal, 32)
-
-            Spacer()
-
-            VStack(spacing: 12) {
-                SwiftUI.Button(action: onNext) {
-                    Text(NSLocalizedString("Continue", comment: ""))
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(isConnected ? Color.accentColor : Color.gray.opacity(0.4))
-                        .cornerRadius(14)
+                .buttonStyle(MukaPrimaryButtonStyle())
+            } else {
+                SwiftUI.Button(action: verifyVPN) {
+                    Label("Включить VPN", systemImage: "bolt.horizontal.fill")
                 }
-                .disabled(!isConnected)
+                .buttonStyle(MukaPrimaryButtonStyle())
+
+                if !isInstalled {
+                    SwiftUI.Button(action: { UIApplication.shared.open(MukaStatusCheck.localDevVPNAppStoreURL) }) {
+                        Label("Скачать LocalDevVPN", systemImage: "arrow.down.app.fill")
+                    }
+                    .buttonStyle(MukaSecondaryButtonStyle())
+                }
 
                 SwiftUI.Button(action: onNext) {
-                    Text(NSLocalizedString("Set Up Later", comment: ""))
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+                    Text("Настроить позже")
                 }
+                .buttonStyle(MukaTextButtonStyle())
             }
-            .frame(maxWidth: 420)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
         }
         .onAppear {
             checkStatus()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            // The tunnel may need a moment after returning from LocalDevVPN.
             checkStatus()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
                 checkStatus()
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
                 checkStatus()
             }
         }
     }
 
     private func checkStatus() {
-        let interfaces = Minimuxer.shared.network.activeInterfaces
-        let hasVpnTunnel = interfaces.contains { info in
-            info.name.lowercased().hasPrefix("utun") && info.ip.hasPrefix("10.7.")
-        }
-
-        if hasVpnTunnel {
-            isConnected = true
+        isInstalled = MukaStatusCheck.isLocalDevVPNInstalled
+        isConnected = MukaStatusCheck.isVPNConnected()
+        if isConnected || isInstalled {
             errorMessage = nil
-            return
-        }
-
-        let targetIp = ConnectionConfig.shared.tunnelPeerIp ?? "10.7.0.1"
-        if !targetIp.isEmpty, Minimuxer.shared.core.testDeviceConnection(ifaddr: targetIp, timeout: 200) {
-            isConnected = true
-            errorMessage = nil
-        } else {
-            isConnected = false
-            if isInstalled, errorMessage == NSLocalizedString("LocalDevVPN is not installed on this device.", comment: "") {
-                errorMessage = nil
-            }
         }
     }
 
     private func verifyVPN() {
         checkStatus()
-        if isConnected {
-            errorMessage = nil
-            return
-        }
+        guard !isConnected else { return }
 
-        if isInstalled {
-            errorMessage = nil
-            UIApplication.shared.open(vpnConnectURL, options: [:]) { success in
-                if !success {
-                    errorMessage = NSLocalizedString("LocalDevVPN is not installed on this device.", comment: "")
-                }
-            }
-        } else {
-            UIApplication.shared.open(vpnConnectURL, options: [:]) { success in
-                if !success {
-                    errorMessage = NSLocalizedString("LocalDevVPN is not installed on this device.", comment: "")
-                }
+        errorMessage = nil
+        UIApplication.shared.open(MukaStatusCheck.localDevVPNConnectURL, options: [:]) { success in
+            if !success {
+                errorMessage = "LocalDevVPN не установлен. Скачайте его из App Store — это бесплатно."
             }
         }
     }
@@ -532,219 +545,157 @@ private struct AppleIDStep: View {
     @State private var errorMessage: String? = nil
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
-
-            Image(systemName: isAuthenticated ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 80, height: 80)
-                .foregroundColor(isAuthenticated ? .green : .accentColor)
-                .animation(.easeInOut, value: isAuthenticated)
-
-            VStack(spacing: 8) {
-                Text(NSLocalizedString("Apple ID", comment: ""))
-                    .font(.system(size: 28, weight: .bold))
-
-                Text(NSLocalizedString("mukaIPA requires an Apple ID to create development certificates and provisioning profiles for signing apps.", comment: ""))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
-            if isAuthenticated {
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.green)
-                    Text(AuthManager.shared.currentAppleID ?? NSLocalizedString("Signed in", comment: ""))
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+        OnboardingPage(
+            caption: "ШАГ 3 ИЗ 3",
+            title: "Apple ID",
+            subtitle: "Бесплатный Apple ID нужен, чтобы создать сертификат разработчика и подписывать приложения."
+        ) {
+            MukaHeroIcon(
+                systemName: isAuthenticated ? "person.crop.circle.badge.checkmark" : "person.crop.circle.fill",
+                tint: isAuthenticated ? MukaTheme.okColor : MukaTheme.redColor
+            )
+        } content: {
+            VStack(spacing: 12) {
+                if isAuthenticated {
+                    MukaStatusRow(
+                        icon: "person.fill",
+                        title: "Вход выполнен",
+                        detail: AuthManager.shared.currentAppleID ?? "Apple ID подключён",
+                        level: .ok
+                    )
+                    .mukaCard(cornerRadius: 18)
                 }
-                .padding(.vertical, 8)
-            } else {
-                SwiftUI.Button(action: {
-                    Task {
-                        isSigningIn = true
-                        errorMessage = nil
-                        defer { isSigningIn = false }
 
-                        do {
-                            _ = try await AuthManager.shared.signIn(
-                                presentingViewController: UIApplication.shared.topViewController(),
-                                skipResign: true,
-                                skipHowTos: true
-                            )
-                            isAuthenticated = true
-                            onNext()
-                        } catch {
-                            if !(error is CancellationError) {
-                                errorMessage = error.localizedDescription
-                            }
-                        }
-                    }
-                }) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("ЛИМИТЫ БЕСПЛАТНОГО АККАУНТА").mukaCaption()
+                    MukaInfoLine(icon: "square.stack.3d.up.fill", text: "До 3 приложений одновременно — включая сам mukaIPA.")
+                    MukaInfoLine(icon: "clock.fill", text: "Подпись действует 7 дней, потом её нужно продлить.")
+                    MukaInfoLine(icon: "number", text: "Не больше 10 App ID за 7 дней.")
+                    MukaInfoLine(icon: "lightbulb.fill", text: "Совет: используйте отдельный Apple ID, а не основной.", tint: MukaTheme.warnColor)
+                }
+                .mukaCard(cornerRadius: 18)
+
+                if let errorMessage {
+                    MukaErrorBanner(text: errorMessage)
+                }
+            }
+            .animation(.easeInOut(duration: 0.25), value: isAuthenticated)
+        } actions: {
+            if isAuthenticated {
+                SwiftUI.Button(action: onNext) {
                     HStack(spacing: 8) {
+                        Text("Продолжить")
+                        Image(systemName: "arrow.right")
+                    }
+                }
+                .buttonStyle(MukaPrimaryButtonStyle())
+            } else {
+                SwiftUI.Button(action: signIn) {
+                    HStack(spacing: 10) {
                         if isSigningIn {
                             ProgressView()
                                 .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                                .padding(.trailing, 4)
                         } else {
                             Image(systemName: "key.fill")
                         }
-                        Text(NSLocalizedString("Sign In with Apple ID", comment: ""))
+                        Text(isSigningIn ? "Входим…" : "Войти с Apple ID")
                     }
-                    .font(.headline)
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.accentColor)
-                    .cornerRadius(12)
                 }
+                .buttonStyle(MukaPrimaryButtonStyle())
                 .disabled(isSigningIn)
-                .frame(maxWidth: 420)
-                .padding(.horizontal, 32)
-
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.footnote)
-                        .foregroundColor(.red)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 16)
-                }
-            }
-
-            Spacer()
-
-            VStack(spacing: 12) {
-                SwiftUI.Button(action: onNext) {
-                    Text(NSLocalizedString("Continue", comment: ""))
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(isAuthenticated ? Color.accentColor : Color.gray.opacity(0.4))
-                        .cornerRadius(14)
-                }
-                .disabled(!isAuthenticated && !isSigningIn)
 
                 SwiftUI.Button(action: onNext) {
-                    Text(NSLocalizedString("Set Up Later", comment: ""))
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+                    Text("Настроить позже")
                 }
+                .buttonStyle(MukaTextButtonStyle())
                 .disabled(isSigningIn)
             }
-            .frame(maxWidth: 420)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
+        }
+    }
+
+    private func signIn() {
+        Task { @MainActor in
+            isSigningIn = true
+            errorMessage = nil
+            defer { isSigningIn = false }
+
+            do {
+                _ = try await AuthManager.shared.signIn(
+                    presentingViewController: UIApplication.shared.topViewController(),
+                    skipResign: true,
+                    skipHowTos: true
+                )
+                isAuthenticated = AuthManager.shared.isAuthenticated
+            } catch {
+                if !(error is CancellationError) {
+                    errorMessage = error.localizedDescription
+                }
+            }
         }
     }
 }
 
 private struct CompleteStep: View {
     let onFinish: () -> Void
+    @State private var hasPairingFile = PairingFileManager.shared.hasPairingFile()
+    @State private var isAuthenticated = AuthManager.shared.isAuthenticated
+    @State private var isVPNConnected = false
 
-    private var hasPairingFile: Bool {
-        PairingFileManager.shared.hasPairingFile()
-    }
-
-    private var isAuthenticated: Bool {
-        AuthManager.shared.isAuthenticated
-    }
+    private var isReady: Bool { hasPairingFile && isAuthenticated }
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
-
-            Image(systemName: hasPairingFile ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 80, height: 80)
-                .foregroundColor(hasPairingFile ? .green : .orange)
-
-            VStack(spacing: 8) {
-                Text(hasPairingFile
-                    ? NSLocalizedString("You're All Set!", comment: "")
-                    : NSLocalizedString("Setup Incomplete", comment: ""))
-                    .font(.system(size: 28, weight: .bold))
-
-                Text(hasPairingFile
-                    ? NSLocalizedString("mukaIPA setup is complete. You can now install and refresh apps.", comment: "")
-                    : NSLocalizedString("You can enter mukaIPA, but a pairing file is required before you can install or refresh apps.", comment: ""))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
-            VStack(spacing: 12) {
-                summaryRow(
-                    title: NSLocalizedString("Pairing File", comment: ""),
-                    isConfigured: hasPairingFile,
-                    warning: NSLocalizedString("Required before installing or refreshing apps", comment: "")
+        OnboardingPage(
+            caption: "ГОТОВО",
+            title: isReady ? "Всё готово!" : "Почти готово",
+            subtitle: isReady
+                ? "mukaIPA настроен. Устанавливайте свои IPA и продлевайте подписи в пару касаний."
+                : "Можно заходить. Всё недостающее видно на вкладке «Главная» — там же его можно настроить."
+        ) {
+            MukaHeroIcon(
+                systemName: isReady ? "checkmark.seal.fill" : "exclamationmark.triangle.fill",
+                tint: isReady ? MukaTheme.okColor : MukaTheme.warnColor
+            )
+        } content: {
+            VStack(spacing: 14) {
+                MukaStatusRow(
+                    icon: "doc.badge.gearshape.fill",
+                    title: "Файл сопряжения",
+                    detail: hasPairingFile ? "Загружен" : "Нужен для установки и продления",
+                    level: hasPairingFile ? .ok : .error
                 )
 
-                Divider()
+                Divider().overlay(Color.white.opacity(0.08))
 
-                summaryRow(
-                    title: NSLocalizedString("Apple ID", comment: ""),
-                    isConfigured: isAuthenticated,
-                    warning: NSLocalizedString("Can be added anytime in Settings", comment: "")
+                MukaStatusRow(
+                    icon: "bolt.horizontal.fill",
+                    title: "LocalDevVPN",
+                    detail: isVPNConnected ? "Подключён" : "Включайте перед установкой и продлением",
+                    level: isVPNConnected ? .ok : .warning
+                )
+
+                Divider().overlay(Color.white.opacity(0.08))
+
+                MukaStatusRow(
+                    icon: "person.crop.circle.fill",
+                    title: "Apple ID",
+                    detail: isAuthenticated ? (AuthManager.shared.currentAppleID ?? "Вход выполнен") : "Можно войти позже на «Главной»",
+                    level: isAuthenticated ? .ok : .warning
                 )
             }
-            .padding(16)
-            .background(.ultraThinMaterial)
-            .cornerRadius(16)
-            .frame(maxWidth: 420)
-            .padding(.horizontal, 24)
-
-            Spacer()
-
+            .mukaCard(cornerRadius: 20)
+        } actions: {
             SwiftUI.Button(action: onFinish) {
-                Text(NSLocalizedString("Open mukaIPA", comment: ""))
-                    .font(.headline)
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.accentColor)
-                    .cornerRadius(14)
-            }
-            .frame(maxWidth: 420)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
-        }
-    }
-
-    private func summaryRow(title: String, isConfigured: Bool, warning: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: isConfigured ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                .foregroundColor(isConfigured ? .green : .orange)
-                .font(.system(size: 20))
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-
-                if isConfigured {
-                    Text(NSLocalizedString("Configured", comment: ""))
-                        .font(.caption)
-                        .foregroundColor(.green)
-                } else {
-                    Text(NSLocalizedString("Not Configured", comment: ""))
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundColor(.orange)
-
-                    Text(warning)
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
+                HStack(spacing: 8) {
+                    Text("Открыть mukaIPA")
+                    Image(systemName: "arrow.right")
                 }
             }
-
-            Spacer()
+            .buttonStyle(MukaPrimaryButtonStyle())
         }
-        .padding(.vertical, 2)
+        .onAppear {
+            hasPairingFile = PairingFileManager.shared.hasPairingFile()
+            isAuthenticated = AuthManager.shared.isAuthenticated
+            isVPNConnected = MukaStatusCheck.isVPNConnected()
+        }
     }
 }

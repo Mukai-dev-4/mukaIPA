@@ -21,21 +21,15 @@ final class PairingViewController: NSObject {
             completion?(url)
             self.completion = nil
         }
-        let title = isRetry ? NSLocalizedString("Invalid Pairing File", comment: "") : NSLocalizedString("Pairing File", comment: "")
+        // mukaIPA: Russian instructions right in the alert instead of a "Help" link to a website
+        // (that button also used to quit the app with exit(0)).
+        let title = isRetry ? "Файл не подошёл" : "Файл сопряжения"
         let message = isRetry
-            ? NSLocalizedString("The selected pairing file is invalid or not usable. Please select a valid pairing file.", comment: "")
-            : NSLocalizedString("Select the pairing file or select \"Help\" for help.", comment: "")
-        
+            ? "Выбранный файл сопряжения повреждён или создан для другого iPhone. Выберите правильный файл."
+            : "Создайте файл сопряжения на компьютере (например, программой iloader или JitterbugPair), перекиньте его на iPhone и выберите здесь. Нужно сделать один раз."
+
         let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
         alert.setMarkdownMessage(message)
-        alert.addAction(UIAlertAction(title: NSLocalizedString("Help", comment: ""), style: .default) { _ in
-            UIApplication.shared.open(AppConstants.URLs.pairingDocumentation)
-            if completion == nil {
-                sleep(2); exit(0)
-            } else {
-                completion?(nil)
-            }
-        })
         #if !os(tvOS)
         alert.addAction(UIAlertAction(title: NSLocalizedString("Select File", comment: ""), style: .default) { _ in
             let picker = UIDocumentPickerViewController(forOpeningContentTypes: PairingFileManager.supportedContentTypes)
