@@ -98,7 +98,27 @@ def main():
         "website": base,
         "tintColor": BRAND_TINT,
         "apps": [app],
-        "news": [],
+        # Shown on the Home tab ("Новости") and in the source's news. Newest first.
+        "news": [
+            {
+                "identifier": "mukaipa-home-2026-12",
+                "title": "Новая «Главная»",
+                "caption": "Статус настройки, быстрые действия, сроки подписей и лимиты Apple ID — "
+                           "всё на одном экране. Приветствие теперь показывается только один раз.",
+                "date": now,
+                "tintColor": BRAND_TINT,
+                "notify": False,
+            },
+            {
+                "identifier": "mukaipa-telegram",
+                "title": "Канал mukaIPA в Telegram",
+                "caption": "Новости, обновления и помощь по установке — в канале @MuKaiTryer.",
+                "date": "2026-12-01T00:00:00Z",
+                "tintColor": "2AABEE",
+                "url": "https://t.me/MuKaiTryer",
+                "notify": False,
+            },
+        ],
     }
 
     with open(output, "w", encoding="utf-8") as f:

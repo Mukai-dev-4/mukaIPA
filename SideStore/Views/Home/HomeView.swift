@@ -222,8 +222,8 @@ final class HomeModel: ObservableObject
         }
 
         // Latest news from added sources.
+        // ("isSilent" only means "no push notification", silent items are still shown.)
         let newsRequest = NewsItem.fetchRequest() as NSFetchRequest<NewsItem>
-        newsRequest.predicate = NSPredicate(format: "%K == NO", #keyPath(NewsItem.isSilent))
         newsRequest.sortDescriptors = [NSSortDescriptor(key: #keyPath(NewsItem.date), ascending: false)]
         newsRequest.fetchLimit = 3
         let newsItems = (try? context.fetch(newsRequest)) ?? []
@@ -296,7 +296,7 @@ enum HomeFormat
         guard let at = email.firstIndex(of: "@") else { return email }
         let name = email[..<at]
         let domain = email[at...]
-        return String(name.prefix(2)) + "***" + domain
+        return String(name.prefix(2)) + "***" + String(domain)
     }
 
     static var greeting: String {
@@ -365,7 +365,7 @@ struct HomeView: View
                 SwiftUI.Button("Отмена", role: .cancel) {}
 
             case .needsVPN(let next):
-                SwiftUI.Button(self.model.isVPNInstalled ? "Включить VPN" : "Скачать LocalDevVPN") { self.openVPN() }
+                SwiftUI.Button(self.vpnAlertActionTitle) { self.openVPN() }
                 SwiftUI.Button("Всё равно продолжить") { self.perform(next, checked: true) }
                 SwiftUI.Button("Отмена", role: .cancel) {}
             }
@@ -424,6 +424,10 @@ struct HomeView: View
             .padding(.vertical, -6)
             .mukaCard(cornerRadius: 20)
         }
+    }
+
+    private var vpnAlertActionTitle: String {
+        self.model.isVPNInstalled ? "Включить VPN" : "Скачать LocalDevVPN"
     }
 
     private var vpnDetail: String {
@@ -698,6 +702,11 @@ private struct HomeHeader: View
     let readyCount: Int
     let total: Int
 
+    private var statusText: String {
+        if self.readyCount >= self.total { return "Всё готово к установке" }
+        return "Осталось настроить: \(self.total - self.readyCount) из \(self.total)"
+    }
+
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
@@ -709,7 +718,7 @@ private struct HomeHeader: View
                     .foregroundColor(.white)
                     .shadow(color: MukaTheme.redColor.opacity(0.6), radius: 12)
 
-                Text(self.readyCount == self.total ? "Всё готово к установке" : "Осталось настроить: \(self.total - self.readyCount) из \(self.total)")
+                Text(self.statusText)
                     .font(.subheadline)
                     .foregroundColor(Color.white.opacity(0.72))
             }
