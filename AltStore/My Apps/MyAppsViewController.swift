@@ -961,8 +961,11 @@ private extension MyAppsViewController
     #if !os(tvOS)
     private func presentDocumentPicker()
     {
-        let supportedTypes = UTType.types(tag: "ipa", tagClass: .filenameExtension, conformingTo: nil)
-        
+        // mukaIPA: IPA files saved from Telegram, Safari or cloud drives are often typed as generic data or zip,
+        // so an IPA-only filter shows them greyed out. Allow any file; the extension is checked after picking.
+        var supportedTypes = UTType.types(tag: "ipa", tagClass: .filenameExtension, conformingTo: nil)
+        supportedTypes.append(contentsOf: [.data, .archive, .zip])
+
         let documentPickerViewController = UIDocumentPickerViewController(forOpeningContentTypes: supportedTypes, asCopy: true)
         documentPickerViewController.delegate = self
         self.present(documentPickerViewController, animated: true, completion: nil)
@@ -2818,13 +2821,45 @@ extension MyAppsViewController: UIDocumentPickerDelegate
 {
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL])
     {
-        guard let fileURL = urls.first else { return }
-        
-        InstallAppDialog.present(ipaURL: fileURL, from: self) { [weak self] in
-            self?.sideloadApp(at: fileURL) { (result) in
-                debugLog("Sideloaded app at \(fileURL) with result: \(result)")
+        guard var fileURL = urls.first else { return }
+
+        // mukaIPA: the picker accepts any file now. Reject files that aren't an IPA (zip) archive,
+        // and give zip archives that lost their name (e.g. "app.ipa.zip") the .ipa extension the installer expects.
+        if fileURL.pathExtension.lowercased() != "ipa"
+        {
+            guard MyAppsViewController.mukaIsZipArchive(fileURL) else {
+                let alertController = UIAlertController(
+                    title: "Это не IPA-файл",
+                    message: "Выберите файл с расширением .ipa. Если файл в Telegram — откройте его там, нажмите «Поделиться» и выберите mukaIPA.",
+                    preferredStyle: .alert)
+                alertController.addAction(UIAlertAction(title: "OK", style: .default))
+                self.present(alertController, animated: true)
+                return
+            }
+
+            var baseURL = fileURL.deletingPathExtension()
+            if baseURL.pathExtension.lowercased() == "ipa" { baseURL = baseURL.deletingPathExtension() }
+            let renamedURL = baseURL.appendingPathExtension("ipa")
+            try? FileManager.default.removeItem(at: renamedURL)
+            if (try? FileManager.default.moveItem(at: fileURL, to: renamedURL)) != nil { fileURL = renamedURL }
+        }
+
+        let ipaURL = fileURL
+        InstallAppDialog.present(ipaURL: ipaURL, from: self) { [weak self] in
+            self?.sideloadApp(at: ipaURL) { (result) in
+                debugLog("Sideloaded app at \(ipaURL) with result: \(result)")
             }
         }
+    }
+
+    /// Checks the "PK" zip signature (an IPA is a zip archive), for files whose name lost the .ipa extension.
+    static func mukaIsZipArchive(_ fileURL: URL) -> Bool
+    {
+        guard let fileHandle = try? FileHandle(forReadingFrom: fileURL) else { return false }
+        defer { try? fileHandle.close() }
+
+        guard let header = try? fileHandle.read(upToCount: 2) else { return false }
+        return header == Data([0x50, 0x4B])
     }
 }
 #endif

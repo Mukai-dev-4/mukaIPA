@@ -49,13 +49,13 @@ public enum OperationError: LocalizedError, CustomNSError, Sendable, Equatable {
     public var rawDescription: String {
         switch self {
         case .noInstalledApps:
-            return "There are no active sideloaded apps to refresh."
+            return "Нет активных приложений, которые нужно продлить."
         case .noSources:
             return "There are no SideStore sources."
         case .notAuthenticated:
-            return "You are not signed in."
+            return "Вы не вошли в Apple ID. Войдите на вкладке «Главная» → «Apple ID»."
         case .timedOut:
-            return "The operation timed out."
+            return "Операция заняла слишком много времени. Проверьте интернет и LocalDevVPN и попробуйте ещё раз."
         case .unableToConnectSideJIT:
             return "Unable to connect to SideJITServer. Please check that you are on the same Wi-Fi of and your Firewall has been set correctly on your server."
         case .unableToRespondSideJITDevice:
@@ -66,9 +66,9 @@ public enum OperationError: LocalizedError, CustomNSError, Sendable, Equatable {
         case .cacheClearError(let errors):
             return "An error occurred while clearing the cache: \(errors.joined(separator: "\n"))"
         case .certificateExpired(let appName):
-            return "The signing certificate used to install “\(appName)” has expired. Please re-sign or reinstall the app."
+            return "Сертификат, которым подписано «\(appName)», истёк. Продлите или переустановите приложение."
         case .certificateRevoked(let appName):
-            return "The signing certificate used to install “\(appName)” was revoked on the Apple Developer portal. Please re-sign or reinstall the app."
+            return "Сертификат, которым подписано «\(appName)», отозван Apple. Продлите или переустановите приложение."
         case .customCertificateExpired(_, let activeTeam):
             return "Your active custom/third-party signing certificate (Team: \(activeTeam)) has expired.\n\nIf you did not intend to use a custom certificate, please reset it in Settings -> Advanced -> Certificates."
         case .customCertificateRevoked(_, let activeTeam):
@@ -76,21 +76,21 @@ public enum OperationError: LocalizedError, CustomNSError, Sendable, Equatable {
         case .forbidden(let reason, _, _):
             return reason
         case .invalidApp(let reason):
-            return "The app is in an invalid format: \(reason)"
+            return "Файл приложения повреждён или это не IPA: \(reason)"
         case .invalidPairingFile(let reason):
-            return "The current pairing file is invalid. Reason: \(reason)\n\nPlease make sure to input a valid pairing file! If the issue persists, replace your pairing with iloader or idevice_pair."
+            return "Файл сопряжения не подходит: \(reason)\n\nСоздайте новый файл сопряжения на компьютере (iloader) и добавьте его в mukaIPA: «Главная» → «Файл сопряжения»."
         case .invalidParameters(let msg):
             return "Invalid parameters: \n\(msg)"
         case .invalidResponse(let reason):
-            return "Invalid server response: \(reason)"
+            return "Сервер ответил с ошибкой: \(reason)"
         case .invalidVPN(let reason):
-            return "VPN Connection Error:\n\(reason)\n\nPlease make sure LocalDevVPN is connected and running properly."
+            return "Ошибка VPN:\n\(reason)\n\nОткройте LocalDevVPN, включите его и вернитесь в mukaIPA."
         case .minimuxerNotStarted(let reason):
-            return "Minimuxer has not been started yet: \(reason)\n\nPlease complete pairing or start minimuxer before performing operations."
+            return "Подключение к iPhone ещё не готово: \(reason)\n\nДобавьте файл сопряжения («Главная» → «Файл сопряжения») и включите LocalDevVPN."
         case .missingAppBundle(let reason):
             return "The app bundle could not be found: \(reason)"
         case .missingAppGroup(let name):
-            return "SideStore's shared app group “\(name)” could not be accessed."
+            return "Нет доступа к общей папке приложения «\(name)». Переустановите mukaIPA."
         case .missingInfoPlist(let reason):
             return "The app's Info.plist could not be found: \(reason)"
         case .missingProvisioningProfile(let reason):
@@ -98,23 +98,23 @@ public enum OperationError: LocalizedError, CustomNSError, Sendable, Equatable {
         case .missingUpdate(let appName):
             return "No supported update could be found for “\(appName)”."
         case .noConnection(let reason):
-            return "Network Connection Error:\n\(reason)\n\nPlease connect to Wi-Fi before attempting further operations."
+            return "Нет подключения к сети:\n\(reason)\n\nПодключитесь к Wi‑Fi и попробуйте ещё раз."
         case .noDevice(let reason):
-            return "SideStore is unable to reach the device endpoint:\n\(reason)\n\nPlease check your Connection Configuration in Settings."
+            return "mukaIPA не может подключиться к iPhone:\n\(reason)\n\nВключите LocalDevVPN и проверьте, что файл сопряжения добавлен («Главная» → «Файл сопряжения»)."
         case .noVPN(let reason):
-            return "VPN Connection Error:\n\(reason)\n\nPlease make sure LocalDevVPN is connected and running properly."
+            return "Ошибка VPN:\n\(reason)\n\nОткройте LocalDevVPN, включите его и вернитесь в mukaIPA."
         case .notReachable(let reason):
-            return reason.isEmpty ? "Device is not reachable at the specified IP or Endpoint." : reason
+            return reason.isEmpty ? "iPhone недоступен. Включите LocalDevVPN и попробуйте ещё раз." : reason
         case .openAppFailed(let name):
-            return "SideStore was denied permission to launch \(name)."
+            return "iOS не разрешила mukaIPA открыть «\(name)»."
         case .pairingNotComplete(let reason):
-            return "Pairing Required: \(reason)\n\nWithout a valid pairing file, SideStore operations cannot connect to your device. Please pair your device or import a valid pairing file."
+            return "Нужен файл сопряжения.\n\nБез него mukaIPA не может устанавливать приложения на iPhone. Создайте файл один раз на компьютере (программа iloader), отправьте его на iPhone и добавьте: «Главная» → «Файл сопряжения». Затем включите LocalDevVPN." + (reason.localizedCaseInsensitiveContains("No valid pairing file") ? "" : "\n\nПодробности: \(reason)")
         case .pledgeInactive(let appName):
             return "Your pledge is no longer active. Please renew it to continue using \(appName) normally."
         case .SideJITIssue(let error):
             return "An error occurred while using SideJIT: \(error)"
         case .unknownUDID(let reason):
-            return "SideStore could not determine this device's UDID: \(reason)\n\nPlease replace your pairing using iloader or idevice_pair."
+            return "mukaIPA не смог определить UDID этого iPhone: \(reason)\n\nСоздайте новый файл сопряжения через iloader и добавьте его: «Главная» → «Файл сопряжения»."
         }
     }
 

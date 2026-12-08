@@ -552,7 +552,7 @@ public extension UserDefaults
             #keyPath(UserDefaults.menuAnisetteURL): AppConstants.Anisette.Servers.defaultServerURL,
             #keyPath(UserDefaults.isAnisetteOfflineMode): false,
             #keyPath(UserDefaults.disableAnisetteRotation): false,
-            #keyPath(UserDefaults.useOnDeviceAnisette): true,
+            #keyPath(UserDefaults.useOnDeviceAnisette): false, // mukaIPA: Mac-based servers instead (Apple rejects new Android-ADI identities)
             #keyPath(UserDefaults.useLocalVPN): true,
             #keyPath(UserDefaults.acceptIPv6ConnectionConfig): false,
             #keyPath(UserDefaults.isAutoRetryRemotePairingPortEnabled): true,
@@ -595,7 +595,21 @@ public extension UserDefaults
         UserDefaults.standard.isDebugModeEnabled = true
         
         UserDefaults.standard.register(defaults: defaults)
-        
+
+        // mukaIPA: one-time switch for existing installs. Since 2026-11 Apple answers HTTP 503 for
+        // "macOS;" client info and rejects new on-device (Android-ADI) identities, so use Mac-based servers.
+        let anisetteFixKey = "mukaIPA.anisetteMacServerMigration.v1"
+        if !UserDefaults.standard.bool(forKey: anisetteFixKey) {
+            UserDefaults.standard.useOnDeviceAnisette = false
+            UserDefaults.standard.menuAnisetteURL = AppConstants.Anisette.Servers.defaultServerURL
+            if let clientInfo = UserDefaults.standard.customAnisetteClientInfo,
+               clientInfo.contains("macOS;") || clientInfo.contains("Mac OS X;10.")
+            {
+                UserDefaults.standard.customAnisetteClientInfo = nil
+            }
+            UserDefaults.standard.set(true, forKey: anisetteFixKey)
+        }
+
         // MDC is unsupported and spareRestore is patched
         if !isMacDirtyCowSupported && ProcessInfo().sparseRestorePatched
         {
