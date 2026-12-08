@@ -87,6 +87,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // mukaIPA: red/black styling for tab bar, switches and progress bars.
         MukaTheme.applyAppearance()
 
+        // mukaIPA: renew everything automatically when less than a day is left.
+        MukaAutoRenew.start()
+
         let dateFormatter = DateFormatter()
         dateFormatter.dateStyle = .medium
         dateFormatter.timeStyle = .medium

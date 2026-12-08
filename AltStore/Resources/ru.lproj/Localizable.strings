@@ -1207,3 +1207,12 @@
 "You cannot use special characters such as @, &, *, ', \", -, ." = "Нельзя использовать спецсимволы: @, &, *, ', \", -, .";
 "Your saved preference is **%@**, but the provided pairing file is **%@**.\n\nDo you want to switch and accept **%@** as your current protocol?" = "В настройках выбран протокол **%@**, а файл сопряжения — для **%@**.\n\nПереключиться и сделать **%@** текущим протоколом?";
 "Your saved preference is **%@**, but the provided pairing file is **%@**.\n\nDo you want to switch and accept **%@** as your preferred protocol, or load it without changing your preference?" = "В настройках выбран протокол **%@**, а файл сопряжения — для **%@**.\n\nСделать **%@** основным протоколом или загрузить файл, не меняя настройку?";
+
+/* mukaIPA: certificate expiry reminders */
+"SideStore Expiring Soon" = "mukaIPA скоро истечёт";
+"SideStore will expire in 24 hours. Open the app and refresh it to prevent it from expiring." = "До конца подписи mukaIPA остался 1 день. Откройте mukaIPA с включённым LocalDevVPN — она сама продлит себя и все приложения.";
+"SideStore will expire in 12 hours. Open the app with LocalDevVPN on — it will renew everything automatically." = "До конца подписи mukaIPA осталось 12 часов. Включите LocalDevVPN и откройте mukaIPA — продление пройдёт автоматически.";
+"SideStore Expiring Extremely Soon" = "mukaIPA истекает через 6 часов!";
+"SideStore will expire in 6 hours! Refresh now to prevent expiration." = "Включите LocalDevVPN и откройте mukaIPA прямо сейчас — она всё продлит сама. Иначе придётся переустанавливать через компьютер.";
+"SideStore Expired" = "Подпись mukaIPA истекла";
+"SideStore has expired. Please refresh or reinstall the app." = "Переустановите mukaIPA через Sideloadly на компьютере, затем откройте её — она продлит остальные приложения.";
