@@ -13,7 +13,17 @@ enum AnisetteProvider {
     static func fetch(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
         if UserDefaults.standard.useOnDeviceAnisette {
             debugLog("[AnisetteProvider] Fetching anisette via On-Device Anisette (ODA)...")
-            return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
+            do {
+                return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
+            } catch {
+                // mukaIPA: if on-device Anisette can't be set up (network, storage), try the Anisette servers
+                // before failing the sign-in. The original error is kept if they fail too. Needs proper testing.
+                debugLog("[AnisetteProvider] ODA failed (\(error)), trying remote Anisette servers...")
+                if let anisetteData = try? await fetchRemote(handler: handler) {
+                    return anisetteData
+                }
+                throw error
+            }
         } else {
             debugLog("[AnisetteProvider] Fetching anisette via remote server...")
             return try await fetchRemote(handler: handler)

@@ -28,7 +28,10 @@ final class TabBarController: UITabBarController
     private var _viewDidAppear = false
     
     private var sourcesViewController: SourcesViewController!
-    
+
+    // mukaIPA: tab to open once the tabs are loaded (an .ipa shared from another app during a cold launch).
+    fileprivate var mukaPendingTabIndex: Int?
+
     required init?(coder aDecoder: NSCoder)
     {
         super.init(coder: aDecoder)
@@ -76,6 +79,12 @@ final class TabBarController: UITabBarController
             self.selectedIndex = tab
         }
         #endif
+
+        if let tab = self.mukaPendingTabIndex
+        {
+            self.mukaPendingTabIndex = nil
+            self.selectedIndex = tab
+        }
     }
     
     override func viewDidAppear(_ animated: Bool)
@@ -240,6 +249,12 @@ private extension TabBarController
 {
     @objc func importApp(_ notification: Notification)
     {
+        // mukaIPA: when mukaIPA is opened with a shared .ipa, this can arrive before the database has started.
+        // Don't load the tabs that early (they would fetch empty lists); switch once the tabs are loaded.
+        guard self.isViewLoaded else {
+            self.mukaPendingTabIndex = Tab.myApps.rawValue
+            return
+        }
         self.selectedIndex = Tab.myApps.rawValue
     }
 

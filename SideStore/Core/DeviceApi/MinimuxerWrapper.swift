@@ -339,8 +339,12 @@ func installIPA(_ bundleId: String) async throws {
     debugLog("[SideStore] installIPA(bundleId) is no-op on simulator")
     #else
     debugLog("[SideStore] installIPA(bundleId) invoked")
-    try await withRemotePairingRetry {
-        try await minimuxer.core.installIpa(bundleId: bundleId)
+    do {
+        try await withRemotePairingRetry {
+            try await minimuxer.core.installIpa(bundleId: bundleId)
+        }
+    } catch {
+        throw mukaFriendlyInstallError(error)
     }
     #endif
 }
@@ -351,8 +355,12 @@ func installAppBundle(_ bundleId: String, appName: String) async throws {
     debugLog("[SideStore] installAppBundle(bundleId, appName) is no-op on simulator")
     #else
     debugLog("[SideStore] installAppBundle(bundleId, appName) invoked")
-    try await withRemotePairingRetry {
-        try await minimuxer.core.installAppBundle(bundleId: bundleId, appName: appName)
+    do {
+        try await withRemotePairingRetry {
+            try await minimuxer.core.installAppBundle(bundleId: bundleId, appName: appName)
+        }
+    } catch {
+        throw mukaFriendlyInstallError(error)
     }
     #endif
 }
@@ -620,3 +628,19 @@ public final class WirelessPairWrapper {
 }
 
 let wirelessPairing = WirelessPairWrapper.shared
+
+/// mukaIPA: a clear message for iOS's free-profile app limit (installd 0xe8008021) instead of the raw device error.
+/// Apps installed with Sideloadly using the same Apple ID count towards the limit too.
+private func mukaFriendlyInstallError(_ error: Error) -> Error {
+    let text = String(describing: error) + " " + error.localizedDescription
+    let isFreeAppLimit = text.contains("0xe8008021")
+        || text.localizedCaseInsensitiveContains("maximum number of")
+        || text.localizedCaseInsensitiveContains("free development profiles")
+    guard isFreeAppLimit else { return error }
+
+    return NSError(domain: "mukaIPA.Install", code: 1, userInfo: [
+        NSLocalizedDescriptionKey: "Достигнут лимит бесплатного Apple ID: на iPhone могут быть только 3 приложения с бесплатной подписью (вместе с mukaIPA и приложениями, установленными через Sideloadly).",
+        NSLocalizedRecoverySuggestionErrorKey: "Удалите одно из этих приложений с iPhone и повторите установку.",
+        NSUnderlyingErrorKey: error as NSError,
+    ])
+}

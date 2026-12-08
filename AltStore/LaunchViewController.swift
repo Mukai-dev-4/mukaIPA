@@ -88,7 +88,11 @@ final class LaunchViewController: UIViewController {
     }
 
     private nonisolated func runLaunchSequence() async {
-        guard await retries < maxRetries else { return }
+        guard await retries < maxRetries else {
+            // mukaIPA: don't leave the user on an endless "Запуск…" screen once the retries are used up.
+            await self.displayError("Не удалось запустить mukaIPA после нескольких попыток. Закройте приложение (смахните его вверх в переключателе приложений) и откройте снова. Если не поможет — переустановите mukaIPA.")
+            return
+        }
         await MainActor.run{
             retries += 1
         }

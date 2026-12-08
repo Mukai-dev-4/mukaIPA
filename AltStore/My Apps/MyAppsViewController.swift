@@ -1778,10 +1778,17 @@ private extension MyAppsViewController
     
     @objc func importApp(_ notification: Notification)
     {
+        guard let url = notification.userInfo?[AppDelegate.importAppDeepLinkURLKey] as? URL else { return }
+
+        // mukaIPA: an .ipa shared from Telegram/Files can arrive while mukaIPA is still starting.
+        // Loading this screen before the database is ready would show an empty list, so wait for viewDidAppear.
+        guard DatabaseManager.shared.isStarted else {
+            self.pendingImportURL = url
+            return
+        }
+
         // Make sure left UIBarButtonItem has been set.
         self.loadViewIfNeeded()
-        
-        guard let url = notification.userInfo?[AppDelegate.importAppDeepLinkURLKey] as? URL else { return }
         
         // If view is not yet attached to the active window hierarchy, queue it for viewDidAppear
         guard self.view.window != nil && self._viewDidAppear else {
