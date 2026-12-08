@@ -118,6 +118,12 @@ open class PersistentContainer: NSPersistentContainer, @unchecked Sendable {
         }
         #endif
 
+        // mukaIPA: retrying a failed launch must not add the same store twice (NSCocoaErrorDomain 134081).
+        if !self.persistentStoreCoordinator.persistentStores.isEmpty {
+            self.configure(self.viewContext, parent: nil)
+            return
+        }
+
         for description in self.persistentStoreDescriptions {
             guard let url = description.url,
                   let metadata = try? NSPersistentStoreCoordinator.metadataForPersistentStore(ofType: description.type, at: url, options: description.options) else {
