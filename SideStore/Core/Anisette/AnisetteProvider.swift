@@ -37,8 +37,15 @@ enum AnisetteProvider {
     }
 
     private static func fetchRemote(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
-        // mukaIPA: Mac-based servers first, read directly. They hand out complete, already provisioned headers,
-        // so no provisioning is needed (Apple currently refuses it for new Android-ADI identities).
+        // mukaIPA: a personal identity provisioned through a Mac-based server comes first, like in SideStore.
+        // The servers' shared identity makes Apple answer -36607 "Try again later", so it is only a fallback.
+        do {
+            return try await MukaPersonalAnisette.fetch()
+        } catch {
+            debugLog("[AnisetteProvider] Personal Anisette identity failed (\(error)), trying the shared one...")
+        }
+
+        // Fallback: Mac-based servers read directly. They hand out complete, already provisioned headers.
         let macServerError: Error
         do {
             return try await MukaAnisetteFix.fetchFromMacServers()
@@ -57,7 +64,11 @@ enum AnisetteProvider {
         let startIndex = servers.firstIndex(where: { $0.absoluteString == lastServer }) ?? 0
 
         let provider = SideSign.AnisetteDataManager.shared
-        let existingBlob = AnisetteConfigManager.shared.anisetteAdiBlob.flatMap { Data(base64Encoded: $0) }
+        // mukaIPA: an adi.pb provisioned on a Mac-based server is not handed to the other servers.
+        let blobIsFromMacServer = MukaPersonalAnisette.blobServerURL
+            .flatMap { URL(string: $0) }
+            .map { MukaAnisetteFix.isMacServer($0) } ?? false
+        let existingBlob = blobIsFromMacServer ? nil : AnisetteConfigManager.shared.anisetteAdiBlob.flatMap { Data(base64Encoded: $0) }
         let identifier = await AnisetteConfigManager.shared.resolveDeviceIdentifier()
         let headers = await AnisetteConfigManager.shared.makeRequestHeaders()
 
@@ -90,7 +101,8 @@ enum AnisetteProvider {
         )
 
         if let freshBlob = newAdiBlob {
-            AnisetteConfigManager.shared.anisetteAdiBlob = freshBlob.base64EncodedString()
+            // mukaIPA: remember which server made it, so the personal identity path reads it back there.
+            MukaPersonalAnisette.remember(adiPb: freshBlob, server: UserDefaults.standard.menuAnisetteURL)
         }
 
         return anisetteData

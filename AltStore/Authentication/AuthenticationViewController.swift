@@ -182,8 +182,19 @@ private extension AuthenticationViewController
 
             case .failure(let error as NSError):
                 debugLog("AuthenticationViewController: Authentication failed with error: \(error)")
+                // mukaIPA: -36607 "Try again later" means Apple doesn't accept this Anisette identity right now.
+                // Start a new personal identity for the next attempt and say so in Russian. Needs proper testing.
+                let isTryAgainLater = "\(error.localizedDescription) \(error)".contains("36607")
+                if isTryAgainLater {
+                    MukaPersonalAnisette.reset()
+                }
                 DispatchQueue.main.async {
-                    let error = error.withLocalizedTitle(NSLocalizedString("Failed to Sign In", comment: ""))
+                    let shownError: NSError = isTryAgainLater
+                        ? NSError(domain: error.domain, code: error.code, userInfo: [
+                            NSLocalizedDescriptionKey: "Apple временно не пускает вход (-36607). mukaIPA сменила свой идентификатор входа. Подождите 1–2 минуты и нажмите «Войти» ещё раз."
+                        ])
+                        : error
+                    let error = shownError.withLocalizedTitle(NSLocalizedString("Failed to Sign In", comment: ""))
                     let toastView = ToastView(error: error)
                     toastView.show(in: self)
                     toastView.backgroundColor = .white
