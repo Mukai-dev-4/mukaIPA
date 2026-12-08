@@ -932,7 +932,7 @@ private extension SettingsViewController
     @IBAction func followAltStoreTwitter()
     {
         // mukaIPA: this button now opens the Telegram channel.
-        UIApplication.shared.open(URL(string: "https://t.me/MuKaiTryer")!, options: [:])
+        UIApplication.shared.open(URL(string: "https://t.me/MukaIPA")!, options: [:])
     }
 
     /// Telegram-style icon: blue circle with a white paper plane.

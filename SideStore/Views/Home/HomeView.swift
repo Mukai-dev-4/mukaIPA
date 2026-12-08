@@ -330,7 +330,7 @@ struct HomeView: View
     @State private var pendingAlert: HomeAlert?
     @State private var expandedTip: Int?
 
-    private static let telegramURL = URL(string: "https://t.me/MuKaiTryer")!
+    private static let telegramURL = URL(string: "https://t.me/MukaIPA")!
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
