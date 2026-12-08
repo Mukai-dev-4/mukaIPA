@@ -33,7 +33,7 @@ public class InstalledExtension: BaseEntity, InstalledAppProtocol
         super.init(entity: entity, insertInto: context)
     }
     
-    public init(resignedAppExtensionBundle: ALTApplication, originalBundleIdentifier: String, context: NSManagedObjectContext) throws
+    public init(resignedAppExtensionBundle: ALTApplication, originalBundleIdentifier: String, context: NSManagedObjectContext, fallbackExpirationDate: Date? = nil) throws
     {
         super.init(entity: InstalledExtension.entity(), insertInto: context)
         
@@ -45,7 +45,8 @@ public class InstalledExtension: BaseEntity, InstalledAppProtocol
         #if targetEnvironment(simulator)
         self.expirationDate = self.refreshedDate.addingTimeInterval(60 * 60 * 24 * 7)
         #else
-        guard let expirationDate = resignedAppExtensionBundle.provisioningProfile?.expirationDate else {
+        // mukaIPA: tools like Sideloadly may sign extensions without their own profile; then the caller can pass the app's expiration date.
+        guard let expirationDate = resignedAppExtensionBundle.provisioningProfile?.expirationDate ?? fallbackExpirationDate else {
             throw ALTError.invalidApp(reason: "The app extension is missing a valid provisioning profile.")
         }
         self.expirationDate = expirationDate
