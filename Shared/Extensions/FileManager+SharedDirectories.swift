@@ -14,12 +14,21 @@ public extension FileManager
         #if os(tvOS)
         return self.cachesDirectory
         #else
-        guard let appGroup = Bundle.main.altstoreAppGroup else {
-            return nil
+        // mukaIPA: tools like Sideloadly may rename or drop the App Group when re-signing,
+        // so use any App Group the app was signed with.
+        if let appGroup = Bundle.main.altstoreAppGroup ?? Bundle.main.appGroups.first,
+           let sharedDirectoryURL = self.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+        {
+            return sharedDirectoryURL
         }
-        
-        let sharedDirectoryURL = self.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
-        return sharedDirectoryURL
+
+        // mukaIPA: no App Group at all — keep the data in the app's own sandbox instead of refusing to start
+        // (only in the main app; the widget then simply shows no data). Needs proper testing on device.
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return nil }
+        let fallbackURL = self.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("mukaIPA-Shared", isDirectory: true)
+        try? self.createDirectory(at: fallbackURL, withIntermediateDirectories: true, attributes: nil)
+        return fallbackURL
         #endif
     }
     
