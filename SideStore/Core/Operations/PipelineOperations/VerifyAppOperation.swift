@@ -56,7 +56,10 @@ final class VerifyAppOperation: BasePipelineOperation<InstallAppOperationContext
         // 1. Bundle ID Verification
         if UserDefaults.standard.isBundleIDVerificationEnabled {
             if !["ny.litritt.ignited", "com.litritt.ignited"].contains(where: { $0 == appBundle.bundleIdentifier }) {
-                guard appBundle.bundleIdentifier == self.context.bundleIdentifier else {
+                // mukaIPA: apps installed from a plain https link get their file name as a placeholder
+                // bundle ID (real IDs always contain a dot), so there is nothing to compare against.
+                let isLinkPlaceholder = !self.context.bundleIdentifier.contains(".")
+                guard isLinkPlaceholder || appBundle.bundleIdentifier == self.context.bundleIdentifier else {
                     throw VerificationError.mismatchedBundleIdentifiers(sourceBundleID: self.context.bundleIdentifier, appBundle: appBundle)
                 }
             }
