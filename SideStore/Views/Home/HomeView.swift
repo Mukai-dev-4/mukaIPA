@@ -615,7 +615,7 @@ struct HomeView: View
                         limit: 10,
                         note: self.model.recentAppIDCount == nil
                             ? "Появится после входа в Apple ID"
-                            : "Каждое приложение и его расширения занимают App ID. Каждый освобождается через 7 дней. (MukaAppIDReserve.reservedCount) — резерв для продления mukaIPA."
+                            : "Каждое приложение и его расширения занимают App ID. Каждый освобождается через 7 дней. \(MukaAppIDReserve.reservedCount) — резерв для продления mukaIPA."
                     )
                 }
                 else
