@@ -219,6 +219,16 @@ private extension FetchProvisioningProfilesOperation{
             self.verboseLog("[FetchProvisioningProfiles] App ID not found on portal for '\(bundleIdentifier)'. Required: \(requiredAppIDs), Available: \(availableAppIDs) (teamType: \(team.type))")
             
             let sortedExpirationDates = appIDs.compactMap { $0.expirationDate }.sorted(by: { $0 < $1 })
+            // mukaIPA: keep enough free App IDs for mukaIPA itself. Free App IDs expire after 7 days and
+            // mukaIPA re-registers its own on refresh; if other apps used every slot, mukaIPA could not
+            // renew and would stop opening. Needs proper testing on a free account.
+            if team.type == .free, let reserveError = MukaAppIDReserve.check(bundleIdentifier: bundleIdentifier,
+                                                                            appName: name,
+                                                                            requiredAppIDs: requiredAppIDs,
+                                                                            existingAppIDs: appIDs,
+                                                                            nextFreeDate: sortedExpirationDates.first) {
+                throw reserveError
+            }
             
             let appIDName = self.sanitizeAppIDName(name: name, bundleIdentifier: bundleIdentifier)
             
