@@ -25,6 +25,7 @@ struct HomeActions
     var openSetup: () -> Void = {}
     var addPairingFile: () -> Void = {}
     var signIn: () -> Void = {}
+    var installLiveContainer: () -> Void = {}
 }
 
 // MARK: - Model
@@ -61,6 +62,11 @@ final class HomeModel: ObservableObject
     @Published private(set) var recentAppIDCount: Int?
     @Published private(set) var news: [HomeNewsInfo] = []
     @Published private(set) var now = Date()
+    @Published private(set) var isLiveContainerInstalled = false
+    @Published private(set) var liveContainerVersion: String?
+    @Published private(set) var liveContainerLatest: String?
+    @Published private(set) var liveContainerNeedsCertificate = false
+    private var isFetchingLiveContainerLatest = false
 
     private var observers: [NSObjectProtocol] = []
     private var timer: Timer?
@@ -126,6 +132,30 @@ final class HomeModel: ObservableObject
 
         self.refreshLiveStatus()
         self.reloadData()
+        self.refreshLiveContainer()
+    }
+
+    private func refreshLiveContainer()
+    {
+        MainActor.assumeIsolated {
+            let isInstalled = MukaLiveContainer.isInstalled
+            if self.isLiveContainerInstalled != isInstalled { self.isLiveContainerInstalled = isInstalled }
+
+            let version = MukaLiveContainer.installedVersion
+            if self.liveContainerVersion != version { self.liveContainerVersion = version }
+
+            let needsCertificate = isInstalled && MukaLiveContainer.needsCertificate
+            if self.liveContainerNeedsCertificate != needsCertificate { self.liveContainerNeedsCertificate = needsCertificate }
+        }
+
+        guard self.liveContainerLatest == nil, !self.isFetchingLiveContainerLatest else { return }
+        self.isFetchingLiveContainerLatest = true
+        Task { @MainActor [weak self] in
+            let latest = await MukaLiveContainer.latestVersion()
+            guard let self = self else { return }
+            self.isFetchingLiveContainerLatest = false
+            self.liveContainerLatest = latest
+        }
     }
 
     private func refreshLiveStatus()
@@ -339,6 +369,7 @@ struct HomeView: View
                 self.statusSection
                 self.actionsSection
                 self.signaturesSection
+                self.liveContainerSection
                 self.limitsSection
                 if !self.model.news.isEmpty
                 {
@@ -505,6 +536,63 @@ struct HomeView: View
         }
     }
 
+    private var liveContainerSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HomeSectionHeader(title: "LIVECONTAINER", trailing: "без лимита приложений")
+
+            VStack(alignment: .leading, spacing: 0) {
+                HomeStatusLine(
+                    icon: "shippingbox.fill",
+                    title: "LiveContainer",
+                    detail: self.liveContainerDetail,
+                    level: self.model.isLiveContainerInstalled && !self.liveContainerHasUpdate ? .ok : .warning,
+                    actionTitle: self.liveContainerActionTitle,
+                    action: { self.perform(.installLiveContainer) }
+                )
+
+                if self.model.isLiveContainerInstalled
+                {
+                    HomeDivider()
+
+                    HomeStatusLine(
+                        icon: "key.fill",
+                        title: "Сертификат",
+                        detail: self.model.liveContainerNeedsCertificate
+                            ? "Передайте, чтобы LiveContainer мог подписывать приложения"
+                            : "Передан — LiveContainer подписывает приложения",
+                        level: self.model.liveContainerNeedsCertificate ? .warning : .ok,
+                        actionTitle: self.model.liveContainerNeedsCertificate ? "Передать" : nil,
+                        action: { MainActor.assumeIsolated { _ = MukaLiveContainer.sendCertificate() } }
+                    )
+                }
+
+                MukaInfoLine(icon: "info.circle.fill", text: self.model.isLiveContainerInstalled
+                    ? "При установке IPA выберите «В LiveContainer» — приложение не займёт место из 3. LiveContainer продлевается вместе с остальными."
+                    : "Одно приложение, внутри которого запускается сколько угодно IPA. Скачивается с официальной страницы на GitHub.")
+                    .padding(.top, 8)
+            }
+            .mukaCard(cornerRadius: 20)
+        }
+    }
+
+    private var liveContainerHasUpdate: Bool {
+        guard let installed = self.model.liveContainerVersion, let latest = self.model.liveContainerLatest else { return false }
+        return MukaLiveContainer.isNewer(latest, than: installed)
+    }
+
+    private var liveContainerDetail: String {
+        guard self.model.isLiveContainerInstalled else { return "Не установлен" }
+        let version = self.model.liveContainerVersion.map { "Версия \($0)" } ?? "Установлен"
+        if self.liveContainerHasUpdate, let latest = self.model.liveContainerLatest { return version + " · доступна \(latest)" }
+        return version + " · актуальная"
+    }
+
+    private var liveContainerActionTitle: String? {
+        if !self.model.isLiveContainerInstalled { return "Установить" }
+        if self.liveContainerHasUpdate { return "Обновить" }
+        return nil
+    }
+
     private var limitsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HomeSectionHeader(title: self.model.isFreeAccount ? "ЛИМИТЫ БЕСПЛАТНОГО APPLE ID" : "ЛИМИТЫ APPLE ID")
@@ -649,6 +737,7 @@ struct HomeView: View
         {
         case .install: self.actions.installIPA()
         case .refresh: self.actions.refreshAll()
+        case .installLiveContainer: self.actions.installLiveContainer()
         }
     }
 
@@ -667,6 +756,7 @@ private enum HomeAlert: Identifiable
     {
         case install
         case refresh
+        case installLiveContainer
     }
 
     case needsPairing
@@ -692,7 +782,7 @@ private enum HomeAlert: Identifiable
         switch self
         {
         case .needsPairing:
-            return "Без файла сопряжения mukaIPA не сможет устанавливать и продлевать приложения. Добавьте его — это нужно сделать один раз."
+            return "Без файла сопряжения mukaIPA не сможет устанавливать и продлевать приложения. Добавьте его — это нужно сделать один раз. Как его получить — в разделе «Помощь» внизу главной."
         case .needsVPN:
             return "Для установки и продления нужен включённый LocalDevVPN. Включите его и вернитесь в mukaIPA."
         }
@@ -1141,15 +1231,17 @@ private struct HomeTip: Identifiable
     let text: String
 
     static let all: [HomeTip] = [
-        HomeTip(id: 0, icon: "exclamationmark.triangle.fill", title: "Ошибка «максимум приложений»",
-                text: "Бесплатный Apple ID разрешает только 3 приложения одновременно (включая mukaIPA). Удалите лишнее или деактивируйте его в «Мои приложения», затем повторите установку."),
-        HomeTip(id: 1, icon: "bolt.horizontal.fill", title: "Не устанавливается или не продлевается",
+        HomeTip(id: 0, icon: "doc.badge.gearshape.fill", title: "Как сделать файл сопряжения",
+                text: "Делается один раз на компьютере (Windows или Mac), дальше компьютер не нужен.\n\n1. На компьютере установите iTunes (на Windows) и бесплатную программу iloader с github.com/nab138/iloader.\n2. Подключите iPhone кабелем, разблокируйте его, нажмите «Доверять» и введите код.\n3. В iloader откройте раздел файла сопряжения (Pairing File) и нажмите «Place» рядом с mukaIPA — файл сам попадёт в приложение. Если mukaIPA нет в списке, сохраните файл и добавьте его здесь кнопкой «Добавить» в блоке «Система» (можно переслать себе через Telegram или AirDrop).\n4. На iOS 26.4 и новее нужен файл Remote Pairing — iloader делает его сам.\n5. Включите LocalDevVPN — на главной появится зелёная галочка.\n\nФайл нужно сделать заново после сброса или обновления iPhone, если mukaIPA пишет, что сопряжение недействительно."),
+        HomeTip(id: 1, icon: "exclamationmark.triangle.fill", title: "Ошибка «максимум приложений»",
+                text: "Бесплатный Apple ID разрешает только 3 приложения одновременно (включая mukaIPA). Удалите лишнее или деактивируйте его в «Мои приложения», затем повторите установку. Или ставьте приложения в LiveContainer — там лимита нет."),
+        HomeTip(id: 2, icon: "bolt.horizontal.fill", title: "Не устанавливается или не продлевается",
                 text: "Включите LocalDevVPN и проверьте, что файл сопряжения создан именно для этого iPhone. После перезагрузки iPhone VPN нужно включить снова."),
-        HomeTip(id: 2, icon: "calendar.badge.clock", title: "Приложение перестало открываться",
+        HomeTip(id: 3, icon: "calendar.badge.clock", title: "Приложение перестало открываться",
                 text: "Скорее всего, закончилась 7-дневная подпись. Нажмите «Продлить всё» — данные приложения при этом сохранятся."),
-        HomeTip(id: 3, icon: "iphone", title: "Режим разработчика (iOS 16 и новее)",
+        HomeTip(id: 4, icon: "iphone", title: "Режим разработчика (iOS 16 и новее)",
                 text: "После первой установки откройте Настройки → Конфиденциальность и безопасность → Режим разработчика, включите его и перезагрузите iPhone."),
-        HomeTip(id: 4, icon: "person.badge.key.fill", title: "Какой Apple ID использовать",
+        HomeTip(id: 5, icon: "person.badge.key.fill", title: "Какой Apple ID использовать",
                 text: "Лучше завести отдельный бесплатный Apple ID только для подписи. Вход выполняется через серверы Apple."),
     ]
 }

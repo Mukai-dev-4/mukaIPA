@@ -136,7 +136,30 @@ public enum InstallAppDialog {
         } else {
             message = String(format: NSLocalizedString("Do you want to continue? This will download and install from:\n%@", comment: ""), ipaURL.absoluteString)
         }
-        
+
+        // mukaIPA: with LiveContainer installed, offer to put the app inside it (no 3-app / App ID limit).
+        if MukaLiveContainer.canSend(ipaURL),
+           let presentingVC = presentingViewController ?? UIApplication.shared.topViewController()
+        {
+            let alert = UIAlertController(
+                title: NSLocalizedString("Install App", comment: ""),
+                message: message + "\n\nОтдельно — как обычное приложение (занимает 1 из 3 мест). В LiveContainer — без лимита, но без пушей и виджетов.",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "Установить отдельно", style: .default) { _ in
+                onConfirm()
+            })
+            alert.addAction(UIAlertAction(title: "В LiveContainer (без лимита)", style: .default) { _ in
+                MukaLiveContainer.send(ipaURL: ipaURL, from: presentingVC)
+                onCancel()
+            })
+            alert.addAction(UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: .cancel) { _ in
+                onCancel()
+            })
+            presentingVC.present(alert, animated: true)
+            return
+        }
+
         self.presentConfirmation(
             message: message,
             from: presentingViewController,

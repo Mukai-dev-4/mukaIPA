@@ -148,6 +148,7 @@ private extension TabBarController
         actions.openSetup = { [weak self] in self?.mukaPresentSetup() }
         actions.addPairingFile = { [weak self] in self?.mukaAddPairingFile() }
         actions.signIn = { [weak self] in self?.mukaSignIn() }
+        actions.installLiveContainer = { [weak self] in self?.mukaInstallLiveContainer() }
 
         let homeViewController = UIHostingController(rootView: HomeView(actions: actions))
         homeViewController.view.backgroundColor = .clear
@@ -175,6 +176,21 @@ private extension TabBarController
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 350_000_000)
             myAppsViewController.mukaPresentInstallOptions()
+        }
+    }
+
+    /// Downloads the latest LiveContainer from its official GitHub release and installs (or updates) it.
+    func mukaInstallLiveContainer()
+    {
+        self.selectedIndex = Tab.myApps.rawValue
+        guard let myAppsViewController = self.mukaMyAppsViewController else { return }
+        myAppsViewController.loadViewIfNeeded()
+
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            myAppsViewController.sideloadApp(at: MukaLiveContainer.downloadURL) { _ in
+                NotificationCenter.default.post(name: .mukaHomeNeedsRefresh, object: nil)
+            }
         }
     }
 
