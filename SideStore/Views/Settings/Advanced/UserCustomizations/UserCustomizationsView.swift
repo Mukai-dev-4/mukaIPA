@@ -109,6 +109,9 @@ struct UserCustomizationsView: View {
                     .cornerRadius(14)
                 }
 
+                // mukaIPA: background design picker.
+                MukaBackgroundStylePicker()
+
                 // Section 1: ANISETTE
                 VStack(alignment: .leading, spacing: 8) {
                     Text("ANISETTE")

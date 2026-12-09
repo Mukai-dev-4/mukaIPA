@@ -78,6 +78,125 @@ public extension Text
     }
 }
 
+/// Background designs the user can pick in Settings → Персонализация → ФОН.
+public enum MukaBackgroundStyle: String, CaseIterable, Identifiable
+{
+    case matrix     // gradient + grid + falling digits + scanline (default)
+    case circuit    // gradient + bright grid + scanline
+    case sparks     // gradient + rising red sparks
+    case calm       // slowly shifting gradient only
+    case dark       // static, no animation (saves battery)
+
+    public var id: String { self.rawValue }
+
+    public var title: String {
+        switch self
+        {
+        case .matrix: return "Цифровой дождь"
+        case .circuit: return "Схема"
+        case .sparks: return "Искры"
+        case .calm: return "Плавный градиент"
+        case .dark: return "Тёмный без анимации"
+        }
+    }
+
+    public var subtitle: String {
+        switch self
+        {
+        case .matrix: return "Падающие цифры, сетка и сканер"
+        case .circuit: return "Яркая сетка и бегущая линия"
+        case .sparks: return "Красные искры поднимаются вверх"
+        case .calm: return "Только переливающийся фон"
+        case .dark: return "Экономит заряд"
+        }
+    }
+
+    public var icon: String {
+        switch self
+        {
+        case .matrix: return "number"
+        case .circuit: return "square.grid.3x3"
+        case .sparks: return "sparkles"
+        case .calm: return "drop.fill"
+        case .dark: return "moon.fill"
+        }
+    }
+
+    private static let key = "mukaIPA.backgroundStyle"
+    public static let didChangeNotification = Notification.Name("mukaIPA.backgroundStyleDidChange")
+
+    public static var current: MukaBackgroundStyle {
+        get { MukaBackgroundStyle(rawValue: UserDefaults.standard.string(forKey: self.key) ?? "") ?? .matrix }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: self.key)
+            NotificationCenter.default.post(name: self.didChangeNotification, object: nil)
+        }
+    }
+}
+
+/// Settings section to pick the background design.
+public struct MukaBackgroundStylePicker: View
+{
+    @State private var selected = MukaBackgroundStyle.current
+
+    public init() {}
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("ФОН")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(Color.white.opacity(0.6))
+                .padding(.horizontal, 16)
+
+            VStack(spacing: 0) {
+                ForEach(Array(MukaBackgroundStyle.allCases.enumerated()), id: \.element.id) { index, style in
+                    if index > 0
+                    {
+                        Rectangle()
+                            .fill(Color.white.opacity(0.08))
+                            .frame(height: 0.5)
+                            .padding(.horizontal, 16)
+                    }
+
+                    SwiftUI.Button {
+                        self.selected = style
+                        MukaBackgroundStyle.current = style
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: style.icon)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(MukaTheme.redColor)
+                                .frame(width: 26)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(style.title)
+                                    .font(.system(size: 17, weight: .bold))
+                                    .foregroundColor(.white)
+                                Text(style.subtitle)
+                                    .font(.system(size: 12))
+                                    .foregroundColor(Color.white.opacity(0.6))
+                            }
+                            Spacer()
+                            if self.selected == style
+                            {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 20))
+                                    .foregroundColor(MukaTheme.redColor)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .frame(minHeight: 50)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .background(Color.black.opacity(0.45))
+            .cornerRadius(14)
+        }
+    }
+}
+
 /// Full-size animated background. Put it behind transparent content (see `TabBarController`).
 /// Respects "Reduce Motion": everything is shown static in that case.
 public final class MukaAnimatedBackgroundView: UIView
@@ -88,6 +207,7 @@ public final class MukaAnimatedBackgroundView: UIView
     private let gridLayer = CAShapeLayer()
     private let rainLayer = CALayer()
     private let scanlineLayer = CAGradientLayer()
+    private let sparksLayer = CAEmitterLayer()
     private var columns: [CATextLayer] = []
     private var builtForSize: CGSize = .zero
     private var glyphTimer: Timer?
@@ -146,10 +266,71 @@ public final class MukaAnimatedBackgroundView: UIView
         self.scanlineLayer.endPoint = CGPoint(x: 0.5, y: 1.0)
         self.layer.addSublayer(self.scanlineLayer)
 
+        // Rising red sparks (only for the "sparks" style).
+        self.sparksLayer.emitterShape = .line
+        self.sparksLayer.renderMode = .additive
+        self.sparksLayer.emitterCells = [Self.makeSparkCell()]
+        self.sparksLayer.birthRate = 0
+        self.layer.addSublayer(self.sparksLayer)
+
+        NotificationCenter.default.addObserver(self, selector: #selector(MukaAnimatedBackgroundView.restartAnimations),
+                                               name: MukaBackgroundStyle.didChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(MukaAnimatedBackgroundView.restartAnimations),
                                                name: UIApplication.willEnterForegroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(MukaAnimatedBackgroundView.restartAnimations),
                                                name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
+    }
+
+    private static func makeSparkCell() -> CAEmitterCell
+    {
+        let size = CGSize(width: 16, height: 16)
+        let image = UIGraphicsImageRenderer(size: size).image { context in
+            let colors = [MukaTheme.red.cgColor, MukaTheme.red.withAlphaComponent(0).cgColor] as CFArray
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1])
+            {
+                context.cgContext.drawRadialGradient(gradient, startCenter: CGPoint(x: 8, y: 8), startRadius: 0,
+                                                     endCenter: CGPoint(x: 8, y: 8), endRadius: 8, options: [])
+            }
+        }
+
+        let cell = CAEmitterCell()
+        cell.contents = image.cgImage
+        cell.birthRate = 7
+        cell.lifetime = 12
+        cell.lifetimeRange = 4
+        cell.velocity = 45
+        cell.velocityRange = 25
+        cell.emissionLongitude = -.pi / 2
+        cell.emissionRange = .pi / 10
+        cell.scale = 0.45
+        cell.scaleRange = 0.3
+        cell.alphaSpeed = -0.07
+        cell.xAcceleration = 3
+        return cell
+    }
+
+    /// Shows only the layers the chosen background style uses.
+    private func applyStyleLayers(_ style: MukaBackgroundStyle, reduceMotion: Bool)
+    {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        self.gridLayer.isHidden = !(style == .matrix || style == .circuit)
+        self.gridLayer.strokeColor = MukaTheme.red.withAlphaComponent(style == .circuit ? 0.16 : 0.07).cgColor
+        self.rainLayer.isHidden = style != .matrix
+        self.scanlineLayer.isHidden = reduceMotion || !(style == .matrix || style == .circuit)
+        self.sparksLayer.isHidden = style != .sparks
+        self.sparksLayer.birthRate = (style == .sparks && !reduceMotion) ? 1 : 0
+        self.sparksLayer.emitterPosition = CGPoint(x: self.bounds.midX, y: self.bounds.maxY + 10)
+        self.sparksLayer.emitterSize = CGSize(width: self.bounds.width, height: 1)
+        if style == .dark
+        {
+            self.gradientLayer.colors = [MukaTheme.black.cgColor, MukaTheme.black.cgColor, MukaTheme.darkRed.cgColor, MukaTheme.black.cgColor]
+        }
+        else
+        {
+            self.gradientLayer.colors = self.paletteA
+        }
+        CATransaction.commit()
     }
 
     private var paletteA: [CGColor] {
@@ -255,9 +436,13 @@ public final class MukaAnimatedBackgroundView: UIView
         self.glyphTimer = nil
 
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
-        self.scanlineLayer.isHidden = reduceMotion
+        let style = MukaBackgroundStyle.current
+        self.applyStyleLayers(style, reduceMotion: reduceMotion)
 
         guard self.window != nil, self.bounds.height > 0 else { return }
+
+        // Static styles: nothing to animate.
+        if style == .dark { return }
 
         if reduceMotion
         {
