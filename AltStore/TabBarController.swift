@@ -188,7 +188,7 @@ private extension TabBarController
 
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 350_000_000)
-            myAppsViewController.sideloadApp(at: MukaLiveContainer.downloadURL) { _ in
+            myAppsViewController.mukaSideloadApp(at: MukaLiveContainer.downloadURL) { _ in
                 NotificationCenter.default.post(name: .mukaHomeNeedsRefresh, object: nil)
             }
         }

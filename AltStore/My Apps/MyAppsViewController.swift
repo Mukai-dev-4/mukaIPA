@@ -2971,3 +2971,12 @@ extension MyAppsViewController
         self.refreshAllApps(barButtonItem)
     }
 }
+
+extension MyAppsViewController
+{
+    /// mukaIPA: lets other screens (Home -> LiveContainer) start an install with the usual progress UI.
+    func mukaSideloadApp(at url: URL, completion: @escaping (Result<Void, Error>) -> Void)
+    {
+        self.sideloadApp(at: url, completion: completion)
+    }
+}
